@@ -28,7 +28,7 @@ No test runner is configured. `npm run reset-project` is the Expo template reset
 ## Environment
 
 - `EXPO_PUBLIC_API_URL` – backend base URL (default `http://localhost:1510`).
-- `src/lib/api/client.ts` auto-detects local dev URLs (`localhost`, `lagapay.test`, `10.0.2.2`, `172.*`), sends a `Host` header (`api.localhost` / `api.lagapay.test`) for Laravel's API subdomain routing, and rewrites local hosts to `10.0.2.2` on the Android emulator.
+- `src/lib/api/client.ts` auto-detects local dev URLs (`localhost`, `lagapay.test`, `10.0.2.2`, `172.*`, `192.168.*`), sends a `Host` header (`api.localhost` / `api.lagapay.test`) for Laravel's API subdomain routing, and rewrites local hosts to `10.0.2.2` on the Android emulator.
 
 ## Structure
 

@@ -15,7 +15,8 @@ const IS_LOCAL = BASE_URL.includes('localhost') ||
                  BASE_URL.includes('lagapay.test') ||
                  BASE_URL.includes('laga.test') ||
                  BASE_URL.includes('10.0.2.2') ||
-                 BASE_URL.includes('172.');
+                 BASE_URL.includes('172.') ||
+                 BASE_URL.includes('192.168.');
 
 // 2. Define the virtual host header your local Laravel setup expects for the API subdomain
 const LOCAL_HOST = BASE_URL.includes('lagapay.test') ? 'api.lagapay.test' : 'api.localhost';

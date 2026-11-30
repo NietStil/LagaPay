@@ -6,6 +6,9 @@ module.exports = {
     "./src/lib/**/*.{ts,tsx}",
     "./src/hooks/**/*.{ts,tsx}",
   ],
+  // 'class' instead of the default 'media': with 'media', NativeWind on web throws
+  // "Cannot manually set color scheme" at startup. The app is dark-only and uses no dark: classes.
+  darkMode: 'class',
   presets: [require("nativewind/preset")],
   theme: {
     extend: {

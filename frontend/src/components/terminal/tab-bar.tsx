@@ -18,7 +18,8 @@ const ICONEN: Record<string, IconName> = {
  * Bottom bar of the bar terminal (app-design/terminal/*.dc.html): four equal columns, Transacties | Producten |
  * Scan as tabs plus Verlaten, which isn't a tab: it asks, stops being the terminal (actief = 0) and returns to Profiel.
  */
-export function TerminalTabBar({ state, descriptors, navigation, evenementId }: BottomTabBarProps & { evenementId: string }) {
+// SDK 58: the tab bar gets `emitter` + `navigateToTab` instead of `navigation`.
+export function TerminalTabBar({ state, descriptors, emitter, navigateToTab, evenementId }: BottomTabBarProps & { evenementId: string }) {
   const [verlaten, setVerlaten] = useState(false);
 
   const verlaat = async () => {
@@ -51,9 +52,9 @@ export function TerminalTabBar({ state, descriptors, navigation, evenementId }: 
         const label = typeof options.title === 'string' ? options.title : route.name;
 
         const onPress = () => {
-          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
           if (!focused && !event.defaultPrevented) {
-            navigation.navigate(route.name, route.params);
+            navigateToTab(route.key);
           }
         };
 

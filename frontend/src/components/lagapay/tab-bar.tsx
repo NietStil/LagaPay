@@ -9,7 +9,8 @@ import { kleuren } from './kleuren';
  * Each Tabs.Screen provides `title` and `tabBarIcon`.
  * The bottom safe area is handled by the SafeAreaView in app/_layout.tsx.
  */
-export function LagaTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+// SDK 58: the tab bar gets `emitter` + `navigateToTab` instead of `navigation`.
+export function LagaTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   return (
     <View
       accessibilityRole="tablist"
@@ -22,13 +23,13 @@ export function LagaTabBar({ state, descriptors, navigation }: BottomTabBarProps
         const label = typeof options.title === 'string' ? options.title : route.name;
 
         const onPress = () => {
-          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
           if (!focused && !event.defaultPrevented) {
-            navigation.navigate(route.name, route.params);
+            navigateToTab(route.key);
           }
         };
         const onLongPress = () => {
-          navigation.emit({ type: 'tabLongPress', target: route.key });
+          emitter.emit({ type: 'tabLongPress', target: route.key });
         };
 
         return (

@@ -29,6 +29,8 @@ export function useActieveTerminal(): ActieveTerminal {
       return () => luisteraars.delete(luisteraar);
     },
     () => actieveTerminal,
+    // Web static rendering: on the server nothing has been checked yet.
+    () => undefined,
   );
 }
 
