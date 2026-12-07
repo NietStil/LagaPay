@@ -45,4 +45,23 @@ class KaartController extends Controller
 
         return response()->json($kaarten);
     }
+
+    /** { uid } (NFC UID read by the app) → the kaarten of this evenement, see evenement(). */
+    public function scan(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['uid' => ['required', 'string', 'max:64']]);
+        $uid = KaartService::normaliseerUid($validated['uid']);
+
+        if ($uid === null) {
+            return response()->json(['message' => 'Deze kaart wordt niet herkend.'], 422);
+        }
+
+        try {
+            $kaarten = $this->kaartService->koppelGescand($request->user(), $request->attributes->get('evenement'), $uid);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->getCode() ?: 403);
+        }
+
+        return response()->json($kaarten);
+    }
 }

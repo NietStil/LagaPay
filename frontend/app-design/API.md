@@ -4,7 +4,8 @@ The mobile app talks to the Laravel API subdomain (`backend/routes/api.php`).
 All endpoints below require `auth:sanctum` (Bearer token) and return JSON.
 TypeScript mirrors of these shapes live in `src/lib/api/types.ts`; the fetch functions in `src/lib/api/lagapay.ts`.
 
-Out of scope for now: **Mollie** and **NFC** (betalen, kaart scannen).
+Out of scope for now: **Mollie**. NFC only reads a kaart's UID (ISO 14443-3A); nothing on the kaart is read, written or
+authenticated (`src/lib/nfc.ts`).
 Until Mollie exists, opwaarderen and tickets kopen are **test betalingen**: booked straight away without a payment, only while
 `config('lagapay.is_local')` is on (only for `APP_ENV=local`; off → 403
 "Betalen is nog niet beschikbaar."). Terugstorten and the bankkaart still show a "nog niet beschikbaar" message in the app.
@@ -209,6 +210,13 @@ Checks run in that order (404, 403, then 200 when already in this groep, then 40
 `POST /evenementen/{id}/kaarten/permanent` `{ soort: 'persoonlijk' | 'groep' }` → same shape as `GET /evenementen/{id}/kaarten`
 Links my permanente kaart to that slot (upsert koppeling). 404 no permanente kaart; 403 evenement gesloten; 422 `soort = groep` while not in a groep (error on `soort`).
 Checks run in the order 422 invalid `soort`, 403, 404, 422 not in a groep.
+
+`POST /evenementen/{id}/kaarten/scan` `{ uid: string }` → same shape as `GET /evenementen/{id}/kaarten`
+Registers the kaart with this NFC UID (read by the app) as a new `tijdelijk` kaart of mine and links it as my kaart of this
+evenement, replacing the previous one. The UID is normalized to uppercase hex without separators (`04:a2:…` → `04A2…`)
+and must be 4, 7 or 10 bytes, else 422 "Deze kaart wordt niet herkend.". A kaart can be registered only once: a UID that
+is already in `kaarten` (anyone's, mine included) → 409 "Deze kaart is al geregistreerd en kan niet opnieuw gebruikt
+worden."; 403 evenement gesloten. `kaarten.uid` is unique.
 
 ### Tickets
 

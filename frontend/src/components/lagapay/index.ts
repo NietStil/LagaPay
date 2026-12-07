@@ -32,6 +32,7 @@ export { MeldingHost } from './melding-host';
 export { QrCode, type QrCodeProps } from './qr-code';
 export { QrScanner, type QrScannerProps } from './qr-scanner';
 export { ScanRingen, type ScanRingenProps } from './scan-ringen';
+export { NfcScanStatus, type NfcScanStatusProps } from './nfc-scan-status';
 export {
   Pill,
   StatusPill,

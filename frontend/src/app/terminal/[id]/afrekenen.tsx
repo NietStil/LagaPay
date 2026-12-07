@@ -1,6 +1,7 @@
 // Bar terminal — Afrekenen: the same scan screen as Kaart koppelen (pulsing rings), with the bestelling and total.
 // The munten are taken from the wallet of the scanned kaart (its slot in this evenement: persoonlijk or groep).
-// Reading NFC isn't built yet. Development builds get "Scan polsband (dev)", which books the sale on the logged-in
+// The kaart is read by its NFC UID only (lib/nfc.ts): Android reads while this screen is open, iOS with the
+// "Scan kaart" button. Development builds also get "Scan polsband (dev)", which books the sale on the logged-in
 // account (its selected Persoonlijk or Groep wallet), without checking the saldo (backend lagapay.is_local); it
 // books nothing when that account isn't a deelnemer of this evenement.
 // After paying the rings turn into a green circle with a check ("Betaald"). Tapping it, or waiting BETAALD_MS,
@@ -16,6 +17,7 @@ import {
   EmptyState,
   ErrorBanner,
   Icon,
+  NfcScanStatus,
   ScanRingen,
   Screen,
   ScreenHeader,
@@ -25,12 +27,13 @@ import {
 import { AantalLabel } from '@/components/terminal/aantal-label';
 import { useWinkelwagen, type Bestelregel, useTerminalId } from '@/components/terminal/winkelwagen';
 import { useDevModus } from '@/hooks/use-dev-modus';
-import { devAfrekenen, foutmelding } from '@/lib/api/lagapay';
+import { afrekenen, devAfrekenen, foutmelding } from '@/lib/api/lagapay';
 import type { AfrekenResultaat } from '@/lib/api/types';
 
 /** How long "Betaald" stays before the terminal returns to the producten. */
 const BETAALD_MS = 2500;
 import { formatMunten } from '@/lib/format';
+import { useKaartScanner } from '@/lib/nfc';
 
 export default function AfrekenenScreen() {
   const id = useTerminalId();
@@ -42,6 +45,29 @@ export default function AfrekenenScreen() {
   const [fout, setFout] = useState<string | null>(null);
   // Kept after paying, since the bestelling is emptied then.
   const [betaald, setBetaald] = useState<{ resultaat: AfrekenResultaat; regels: Bestelregel[] } | null>(null);
+
+  const bestelling = () => regels.map((r) => ({ id: r.product.id, aantal: r.aantal }));
+
+  const gescand = async (uid: string) => {
+    if (bezig) return;
+    setBezig(true);
+    setFout(null);
+    try {
+      const resultaat = await afrekenen(id, uid, bestelling());
+      setBetaald({ resultaat, regels });
+      leeg();
+    } catch (err) {
+      // e.g. 404 kaart onbekend / niet gekoppeld, 403 gedeactiveerd, 422 te weinig saldo.
+      setFout(foutmelding(err));
+    } finally {
+      setBezig(false);
+    }
+  };
+
+  const scanner = useKaartScanner(gescand, {
+    actief: !betaald && regels.length > 0 && !bezig,
+    melding: 'Houd de kaart tegen de bovenkant van dit toestel',
+  });
 
   const kop = <ScreenHeader title="Afrekenen" backLabel="Wijzigen" fallbackHref={terug} />;
 
@@ -80,10 +106,7 @@ export default function AfrekenenScreen() {
     setBezig(true);
     setFout(null);
     try {
-      const resultaat = await devAfrekenen(
-        id,
-        regels.map((r) => ({ id: r.product.id, aantal: r.aantal })),
-      );
+      const resultaat = await devAfrekenen(id, bestelling());
       setBetaald({ resultaat, regels });
       leeg();
     } catch (err) {
@@ -105,6 +128,14 @@ export default function AfrekenenScreen() {
           Houd kaart of telefoon tegen dit toestel
         </Text>
         <Text className="mt-1.5 text-[13px] text-zinc-400">Wachten op betaling…</Text>
+        <NfcScanStatus
+          status={scanner.status}
+          bezig={bezig}
+          bezigTekst="Betaling verwerken…"
+          handmatig={scanner.handmatig}
+          onScan={() => void scanner.scan()}
+          onOpnieuw={scanner.opnieuw}
+        />
       </View>
 
       {fout ? <ErrorBanner message={fout} /> : null}

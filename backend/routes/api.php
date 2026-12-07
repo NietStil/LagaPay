@@ -63,6 +63,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/betaalbron', [GroepController::class, 'betaalbron'])->name('evenementen.betaalbron');
         Route::get('/kaarten', [KaartController::class, 'evenement'])->name('evenementen.kaarten');
         Route::post('/kaarten/permanent', [KaartController::class, 'permanent'])->name('evenementen.kaarten.permanent');
+        Route::post('/kaarten/scan', [KaartController::class, 'scan'])->name('evenementen.kaarten.scan');
         Route::post('/opwaarderen', [BetaalController::class, 'opwaarderen'])->name('evenementen.opwaarderen');
         Route::post('/munten/delen', [MuntOverdrachtController::class, 'delen'])->name('evenementen.munten.delen');
     });

@@ -90,7 +90,14 @@
       "expo-font",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "react-native-nfc-manager",
+        {
+          "nfcPermission": "LagaPay leest je NFC-kaart of polsband om hem te koppelen en mee te betalen.",
+          "includeNdefEntitlement": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
