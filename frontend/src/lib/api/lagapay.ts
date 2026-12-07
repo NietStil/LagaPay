@@ -21,6 +21,8 @@ import type {
   TerminalVerkoop,
   TicketBestelregel,
   TicketUitnodigingResultaat,
+  MuntenDeelLink,
+  MuntenLinkResultaat,
   TicketUitnodigingVoorbeeld,
   Transactie,
   TransactieFilter,
@@ -139,6 +141,18 @@ export async function getTicketUitnodiging(code: string): Promise<TicketUitnodig
 /** Claims the ticket of a ticket link (and joins the evenement when allowed). */
 export async function accepteerTicketUitnodiging(code: string): Promise<TicketUitnodigingResultaat> {
   const res = await apiClient.post(`/ticket-uitnodigingen/${encodeURIComponent(code)}/accepteren`);
+  return res.data;
+}
+
+/** A link for `hoeveelheid` of my persoonlijke munten (1 up to my saldo, valid 10 minutes); they leave my saldo when a friend claims them. */
+export async function deelMunten(evenementId: number | string, hoeveelheid: number): Promise<MuntenDeelLink> {
+  const res = await apiClient.post(`/evenementen/${evenementId}/munten/delen`, { hoeveelheid });
+  return res.data;
+}
+
+/** Claims the munten of a munten link (only as a deelnemer of its evenement, within 10 minutes of sharing). */
+export async function haalMuntenOp(code: string): Promise<MuntenLinkResultaat> {
+  const res = await apiClient.post(`/munt-overdrachten/${encodeURIComponent(code)}/ophalen`);
   return res.data;
 }
 

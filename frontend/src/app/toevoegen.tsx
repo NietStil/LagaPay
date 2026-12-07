@@ -73,6 +73,11 @@ export default function ToevoegenScreen() {
       router.replace(`/t/${link.code}`);
       return;
     }
+    // A munten link: its screen shows how many and from whom before claiming them.
+    if (link.soort === 'munten') {
+      router.replace(`/m/${link.code}`);
+      return;
+    }
 
     bezigRef.current = true;
     setBezig(true);

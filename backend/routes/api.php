@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\BetaalController;
 use App\Http\Controllers\Api\EvenementController;
 use App\Http\Controllers\Api\GroepController;
 use App\Http\Controllers\Api\KaartController;
+use App\Http\Controllers\Api\MuntOverdrachtController;
 use App\Http\Controllers\Api\ProfielController;
 use App\Http\Controllers\Api\TerminalController;
 use App\Http\Controllers\Api\TicketController;
@@ -63,6 +64,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/kaarten', [KaartController::class, 'evenement'])->name('evenementen.kaarten');
         Route::post('/kaarten/permanent', [KaartController::class, 'permanent'])->name('evenementen.kaarten.permanent');
         Route::post('/opwaarderen', [BetaalController::class, 'opwaarderen'])->name('evenementen.opwaarderen');
+        Route::post('/munten/delen', [MuntOverdrachtController::class, 'delen'])->name('evenementen.munten.delen');
     });
 
     // Before deelname: also for gebruikers with a ticket or who opened the link (not blocked), otherwise 404.
@@ -97,6 +99,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/tickets/scan', [TicketController::class, 'scan'])->name('tickets.scan');
     Route::get('/ticket-uitnodigingen/{code}', [TicketController::class, 'uitnodiging'])->name('ticket-uitnodigingen.show');
     Route::post('/ticket-uitnodigingen/{code}/accepteren', [TicketController::class, 'accepteer'])->name('ticket-uitnodigingen.accepteren');
+    Route::post('/munt-overdrachten/{code}/ophalen', [MuntOverdrachtController::class, 'ophalen'])->name('munt-overdrachten.ophalen');
 
     Route::put('/profiel', [ProfielController::class, 'update'])->name('profiel.update');
     Route::put('/profiel/wachtwoord', [ProfielController::class, 'wachtwoord'])->name('profiel.wachtwoord');

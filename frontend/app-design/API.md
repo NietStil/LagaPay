@@ -26,8 +26,8 @@ Until Mollie exists, opwaarderen and tickets kopen are **test betalingen**: book
 - **Persoonlijke activiteit**: `transacties` with `gebruiker_id = me`, `evenement_id = X`, `groep_id IS NULL`.
 - **Groepsactiviteit**: `transacties` with `groep_id = G` (any member).
 - **Mijn groep** in an evenement: the first groep (lowest id) of `evenement_id = X` that I'm a member of (`gebruiker_groep`). A user is in at most one groep per evenement (creating or joining one through the app).
-- **Transactie types** and sign: `opwaardering` (+), `ticket` (+), `uitgave` (−), `terugstorting` (−). Unknown types are treated as + . Stored `hoeveelheid` is positive; the API applies the sign.
-  Labels: `opwaardering` → "Opwaardering", `ticket` → "Ticket: inbegrepen munten", `uitgave` → "Uitgave", `terugstorting` → "Terugstorting", other → ucfirst(type).
+- **Transactie types** and sign: `opwaardering` (+), `ticket` (+), `uitgave` (−), `terugstorting` (−), `overdracht_uit` (−, munten I shared), `overdracht_in` (+, munten shared with me). Unknown types are treated as + . Stored `hoeveelheid` is positive; the API applies the sign.
+  Labels: `opwaardering` → "Opwaardering", `ticket` → "Ticket: inbegrepen munten", `uitgave` → "Uitgave", `terugstorting` → "Terugstorting", `overdracht_uit` → "Munten gedeeld", `overdracht_in` → "Munten ontvangen", other → ucfirst(type).
 - **Munten gekocht** per groep lid: SUM(hoeveelheid) of that member's transacties in the groep with type `opwaardering` or `ticket`.
 - **Aandeel** per groep lid: groep saldo split proportional to munten gekocht, rounded with the largest-remainder method so the shares add up to the saldo exactly. If nobody bought anything, every aandeel is 0.
   Ties on the remainder go to the higher munten gekocht, then to the lower gebruiker id (so every lid sees the same split).
@@ -137,6 +137,7 @@ Same as join, by id: the "Deelnemen" button on the tickets screen when my ticket
   activiteit: Transactie[];      // latest 5 persoonlijke transacties
   groep: { id: number; naam: string } | null;
   betaalbron: number | null;     // my groep's id when I last switched to Groep (and am still in it): the app opens on Groep
+  gereserveerd: { munten: number; tot: string } | null;  // munten of saldo in my active munten links: not spendable until tot
 }
 ```
 
@@ -288,6 +289,26 @@ when the ticket is scanned at the entrance). `resultaat`: `gekregen`, or nothing
 404 unknown link; 403 DeelnameWeigering `gesloten` / `geblokkeerd`; 409 `{ message, reden, evenement_id }`: `gebruikt`, or `opgehaald`
 (someone else claimed it a moment earlier).
 
+### Munten delen
+
+`POST /evenementen/{id}/munten/delen` `{ hoeveelheid }` → `{ code, link, hoeveelheid, verloopt_op, geldig_minuten }` (deelnemers)
+A link (`{link_url}/m/{code}`, `code` 20 characters `[A-Za-z0-9_-]`) for `hoeveelheid` of my **persoonlijke** munten, 1 up to my saldo
+minus the munten already in my active links (422 validation error on `hoeveelheid` otherwise; 422 `{ message, reden: 'gesloten' }` when the evenement is gesloten). The link can be
+claimed for `geldig_minuten` (10) minutes, until `verloopt_op`. Nothing leaves my saldo yet: the munten move when a friend claims the link.
+Until then they are **reserved**: still in my saldo, but I can't spend them at a terminal (`afrekenen` answers 422 when the order needs
+them) or share them again. After the 10 minutes, unclaimed munten are spendable again. `GET /evenementen/{id}` shows them as
+`gereserveerd: { munten, tot } | null` (`tot`: when the last active link expires).
+Every call makes a new link; each can be claimed once.
+
+`POST /munt-overdrachten/{code}/ophalen` → `{ resultaat, hoeveelheid, evenement: EvenementBasis, van: string | null }`
+There is no preview: the app calls this as soon as the link is opened (route `m/[code]`) and shows "x munten ontvangen van y".
+Only a non-blocked **deelnemer** of the evenement can claim (the link doesn't make you one). Moves the munten from the giver's persoonlijke
+wallet to mine: an `overdracht_uit` transactie on the giver and `overdracht_in` on me (both without groep). `resultaat`: `ontvangen`, or
+nothing changed: `eigen_link`. `van`: voornaam of the giver. Errors `{ message, reden, evenement_id }`: 404 unknown link (`{ message }`);
+403 `geen_toegang` (not a deelnemer, or blocked) / `gesloten`; 409 `opgehaald` (already claimed) / `niet_genoeg` (the giver doesn't have
+enough munten anymore); 410 `verlopen` (more than 10 minutes old). Limited per gebruiker like the ticket links (3 failed attempts → 429
+for 10 minutes; a successful claim clears the count).
+
 `POST /tickets/scan` `{ code, evenement_id? }` → `{ ticket: GescandTicket }` (organiser of the evenement, or `rol` admin)
 Marks the ticket as used and makes its holder a deelnemer (crediting the munten of that ticket), unless the evenement is gesloten
 or the holder is blocked. `code` is the QR content or the typed code. There is no scanner screen yet; this is the API for one.
@@ -331,6 +352,9 @@ message whether or not the email has an account (and no new mail within 60 s of 
 - Ticket for a friend (one link per ticket): `https://lagapay.nl/t/{deel_code}` and `lagapay://t/{deel_code}` → app route
   `src/app/t/[code].tsx` → `GET /ticket-uitnodigingen/{code}` (which ticket, from whom), "Ticket ophalen" →
   `POST /ticket-uitnodigingen/{code}/accepteren`, then the evenement (deelnemer) or its tickets screen.
+- Munten from a friend: `https://lagapay.nl/m/{code}` and `lagapay://m/{code}` → app route `src/app/m/[code].tsx` (no screen of its own)
+  → `POST /munt-overdrachten/{code}/ophalen` right away, then the evenement with the popup "x munten ontvangen van y" (or the reason it
+  failed, on the evenementen tab). The website has no `/m/` page: claiming only works in the app, logged in.
 - Groep: `https://lagapay.nl/g/{groep.code}` and `lagapay://g/{code}` → app route `src/app/g/[code].tsx` → `POST /groepen/join`
   (refused with `ticket_nodig` / `niet_gescand` → the evenement's tickets screen).
-- The QR code on screen 4 contains the evenement link. The scanner accepts any URL whose path is `/e/{code}`, `/g/{code}` or `/t/{code}`.
+- The QR code on screen 4 contains the evenement link. The scanner accepts any URL whose path is `/e/{code}`, `/g/{code}`, `/t/{code}` or `/m/{code}`.

@@ -15,7 +15,7 @@ use Illuminate\Support\Carbon;
  */
 class Weergave {
     /** Transactie types that take munten out of a wallet. Every other type adds munten. */
-    public const NEGATIEVE_TYPES = ['uitgave', 'terugstorting'];
+    public const NEGATIEVE_TYPES = ['uitgave', 'terugstorting', 'overdracht_uit'];
 
     /** Transactie types that count as "munten gekocht" for a groep lid. */
     public const GEKOCHT_TYPES = ['opwaardering', 'ticket'];
@@ -25,6 +25,9 @@ class Weergave {
         'ticket'        => 'Ticket: inbegrepen munten',
         'uitgave'       => 'Uitgave',
         'terugstorting' => 'Terugstorting',
+        // Munten shared through a link (MuntOverdrachtService): given away, and received.
+        'overdracht_uit' => 'Munten gedeeld',
+        'overdracht_in'  => 'Munten ontvangen',
     ];
 
     public function evenementBasis(Evenement $evenement): array {

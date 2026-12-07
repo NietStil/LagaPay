@@ -45,7 +45,7 @@ function RootLayoutNav() {
       segments[0] === 'login' || segments[0] === 'register' || segments[0] === 'wachtwoord-vergeten';
 
     if (!isAuthenticated && !inAuthGroup) {
-      // Remember a join deep link (/e/{code}, /g/{code}) so it can continue after login.
+      // Remember a join deep link (/e, /g, /t, /m or /k + code) so it can continue after login.
       if (isPendingLinkPad(pathname)) {
         void setPendingLink(pathname);
       }
@@ -108,6 +108,7 @@ function RootLayoutNav() {
           <Stack.Screen name="e/[code]" options={{ animation: 'fade' }} />
           <Stack.Screen name="g/[code]" options={{ animation: 'fade' }} />
           <Stack.Screen name="t/[code]" options={{ animation: 'fade' }} />
+          <Stack.Screen name="m/[code]" options={{ animation: 'fade' }} />
           <Stack.Screen name="k/[code]" options={{ animation: 'fade' }} />
           <Stack.Screen name="terminal/index" />
           {/* The bar terminal: no swipe back, it is left with "Verlaten". */}

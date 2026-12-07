@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { GereserveerdNotitie, MuntenDelenKnop } from '@/components/evenement/munten-delen';
 import { EvenementKop, GeenTerugstortNotitie, TerugstortKnop } from '@/components/evenement/onderdelen';
 import {
   ErrorBanner,
@@ -21,7 +22,7 @@ import {
 import { useApiData } from '@/hooks/use-api-data';
 import { getEvenementOverzicht } from '@/lib/api/lagapay';
 import type { Transactie } from '@/lib/api/types';
-import { formatDagTijd, formatMunten } from '@/lib/format';
+import { formatDagTijd, formatMunten, parseDatum } from '@/lib/format';
 
 const dagTijdMeta = (t: Transactie) => formatDagTijd(t.datum);
 
@@ -34,6 +35,15 @@ export default function EvenementOverzichtScreen() {
     if (naarGroep) wisselEvenementTab(id, 'overzicht', 'groep');
   }, [naarGroep, id]);
 
+  // Reload when my shared munten stop being reserved (the last active link expires), so the red notice goes away.
+  const reserveringTot = data?.gereserveerd?.tot;
+  useEffect(() => {
+    if (!reserveringTot) return;
+    const wacht = Math.max(0, parseDatum(reserveringTot).getTime() - Date.now()) + 1000;
+    const timer = setTimeout(reload, wacht);
+    return () => clearTimeout(timer);
+  }, [reserveringTot, reload]);
+
   if (!data || naarGroep) {
     return (
       <Screen>
@@ -43,7 +53,7 @@ export default function EvenementOverzichtScreen() {
     );
   }
 
-  const { evenement, saldo, activiteit, kaart } = data;
+  const { evenement, saldo, activiteit, kaart, gereserveerd } = data;
 
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
@@ -51,7 +61,17 @@ export default function EvenementOverzichtScreen() {
       {error ? <ErrorBanner message={error} /> : null}
 
       {evenement.open ? (
-        <HeroCard amount={formatMunten(saldo)}>
+        <HeroCard
+          amount={formatMunten(saldo)}
+          amountAction={
+            <MuntenDelenKnop
+              evenementId={id}
+              evenementNaam={evenement.naam}
+              beschikbaar={saldo - (gereserveerd?.munten ?? 0)}
+              onGedeeld={reload}
+            />
+          }
+        >
           <HeroButton
             title="Opwaarderen"
             icon="plus"
@@ -67,6 +87,8 @@ export default function EvenementOverzichtScreen() {
           ) : null}
         </HeroCard>
       )}
+
+      {evenement.open && gereserveerd ? <GereserveerdNotitie munten={gereserveerd.munten} tot={gereserveerd.tot} /> : null}
 
       <View className="mt-1">
         <SectionLabel

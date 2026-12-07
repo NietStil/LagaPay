@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\BeperktLinkPogingen;
 use App\Http\Controllers\Controller;
 use App\Services\Mobiel\Exceptions\DeelnameGeweigerd;
 use App\Services\Mobiel\Exceptions\TicketOverdrachtFout;
@@ -12,15 +13,10 @@ use App\Services\Mobiel\TicketScanService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
 
 class TicketController extends Controller
 {
-    /** Failed ticket link attempts per gebruiker before 429 (see beperkt()). */
-    protected const MAX_MISLUKT = 3;
-
-    /** How long that lasts, counted from the first failure. */
-    protected const BLOKKADE_SECONDEN = 600;
+    use BeperktLinkPogingen;
 
     public function __construct(
         protected TicketOverzichtService $ticketService,
@@ -53,7 +49,7 @@ class TicketController extends Controller
     /** Opening a ticket link, before claiming: which ticket, from whom, and whether I can claim it. */
     public function uitnodiging(Request $request, string $code): JsonResponse
     {
-        return $this->beperkt($request, function () use ($request, $code) {
+        return $this->beperkt($request, 'ticket', 'gekregen', function () use ($request, $code) {
             try {
                 return response()->json($this->overdrachtService->voorbeeld($request->user(), $code));
             } catch (ModelNotFoundException) {
@@ -65,7 +61,7 @@ class TicketController extends Controller
     /** Claiming the ticket of a ticket link (and joining the evenement when allowed). */
     public function accepteer(Request $request, string $code): JsonResponse
     {
-        return $this->beperkt($request, function () use ($request, $code) {
+        return $this->beperkt($request, 'ticket', 'gekregen', function () use ($request, $code) {
             try {
                 return response()->json($this->overdrachtService->accepteer($request->user(), $code));
             } catch (ModelNotFoundException) {
@@ -76,36 +72,6 @@ class TicketController extends Controller
                 return response()->json($e->body(), $e->status);
             }
         });
-    }
-
-    /**
-     * Ticket links are limited per gebruiker: after MAX_MISLUKT failed attempts (unknown link, refused claim) on the
-     * preview or the claim, both answer 429 until BLOKKADE_SECONDEN after the first failure. A claim clears the count.
-     *
-     * @param  callable(): JsonResponse  $poging
-     */
-    protected function beperkt(Request $request, callable $poging): JsonResponse
-    {
-        $sleutel = 'ticket-link:' . $request->user()->id;
-
-        if (RateLimiter::tooManyAttempts($sleutel, self::MAX_MISLUKT)) {
-            $seconden = RateLimiter::availableIn($sleutel);
-            $minuten = max(1, (int) ceil($seconden / 60));
-
-            return response()
-                ->json(['message' => 'Te veel mislukte pogingen. Probeer het over ' . $minuten . ' ' . ($minuten === 1 ? 'minuut' : 'minuten') . ' opnieuw.'], 429)
-                ->header('Retry-After', (string) $seconden);
-        }
-
-        $response = $poging();
-
-        if ($response->getStatusCode() >= 400) {
-            RateLimiter::hit($sleutel, self::BLOKKADE_SECONDEN);
-        } elseif (($response->getData(true)['resultaat'] ?? null) === 'gekregen') {
-            RateLimiter::clear($sleutel);
-        }
-
-        return $response;
     }
 
     /** Development only (config lagapay.dev_scan): scans one of my own tickets. Answers like mijn-tickets. */

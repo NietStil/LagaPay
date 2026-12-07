@@ -5,6 +5,7 @@ namespace App\Services\Mobiel;
 use App\Models\Evenement;
 use App\Models\Gebruiker;
 use App\Models\Munt;
+use App\Models\MuntOverdracht;
 use App\Models\Transactie;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -44,6 +45,8 @@ class EvenementOverzichtService {
         return [
             'evenement'  => $this->weergave->evenementBasis($evenement),
             'saldo'      => $this->saldo($gebruiker->id, $evenement->id),
+            // Munten in my active munten links: part of the saldo, but not spendable until claimed or expired.
+            'gereserveerd' => MuntOverdracht::reservering($gebruiker->id, $evenement->id),
             'activiteit' => $activiteit,
             'groep'      => $this->weergave->groepKort($groep),
             // My one kaart of this evenement (shown above the Persoonlijk|Groep tabs).
