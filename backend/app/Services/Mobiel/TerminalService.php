@@ -8,6 +8,7 @@ use App\Models\Groep;
 use App\Models\Kaart;
 use App\Models\KaartKoppeling;
 use App\Models\Munt;
+use App\Models\MuntOverdracht;
 use App\Models\Product;
 use App\Models\ProductCategorie;
 use App\Models\Terminal;
@@ -184,6 +185,17 @@ class TerminalService {
 
             if ($saldoControleren && $saldo < $totaal) {
                 throw new TerminalFout("Niet genoeg munten: het saldo is {$saldo}, de bestelling kost {$totaal}.", 422);
+            }
+
+            // Persoonlijke munten in an active munten link (shared, not claimed yet, under 10 minutes) can't be spent.
+            $gereserveerd = $groep ? 0 : MuntOverdracht::gereserveerd($gebruiker->id, $evenement->id);
+
+            if ($saldoControleren && $gereserveerd > 0 && $saldo - $gereserveerd < $totaal) {
+                $vrij = max(0, $saldo - $gereserveerd);
+                throw new TerminalFout(
+                    "Niet genoeg munten: {$gereserveerd} van de {$saldo} munten zijn gedeeld en kunnen pas weer worden uitgegeven als de link verloopt (na 10 minuten). Beschikbaar: {$vrij}, de bestelling kost {$totaal}.",
+                    422,
+                );
             }
 
             $transactie = $this->portemonnee->boek($gebruiker, $evenement, $groep, 'uitgave', $totaal);

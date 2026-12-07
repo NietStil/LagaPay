@@ -17,10 +17,12 @@ export interface HeroCardProps {
   variant?: HeroCardVariant;
   /** Actions under the amount (16px gap), e.g. `<HeroButton title="Opwaarderen" icon="plus" />`. */
   children?: ReactNode;
+  /** A small action to the right of the amount, e.g. the Delen button of the persoonlijke saldo. */
+  amountAction?: ReactNode;
 }
 
 /** Saldo card at the top of the evenement pages: radius 24, padding 20, gap 16, 42px extrabold amount. */
-export function HeroCard({ amount, label, caption, variant = 'accent', children }: HeroCardProps) {
+export function HeroCard({ amount, label, caption, variant = 'accent', children, amountAction }: HeroCardProps) {
   const accent = variant === 'accent';
   return (
     <View
@@ -32,13 +34,16 @@ export function HeroCard({ amount, label, caption, variant = 'accent', children 
             {label}
           </Text>
         ) : null}
-        <Text
-          adjustsFontSizeToFit
-          numberOfLines={1}
-          className={`text-[42px] font-extrabold leading-[46px] tracking-[-1px] ${accent ? 'text-white' : 'text-zinc-300'}`}
-        >
-          {amount}
-        </Text>
+        <View className="flex-row items-center gap-3">
+          <Text
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            className={`min-w-0 flex-1 text-[42px] font-extrabold leading-[46px] tracking-[-1px] ${accent ? 'text-white' : 'text-zinc-300'}`}
+          >
+            {amount}
+          </Text>
+          {amountAction}
+        </View>
         {caption ? (
           <Text className={`mt-1 text-[13px] ${accent ? 'text-purple-100' : 'text-zinc-400'}`}>{caption}</Text>
         ) : null}

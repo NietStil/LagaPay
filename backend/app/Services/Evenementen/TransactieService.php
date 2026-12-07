@@ -30,7 +30,7 @@ class TransactieService {
             ->orderBy('created_at', 'DESC')
             ->get()
             ->map(function ($transactie) {
-                $actie = ($transactie->type == 'opwaardering') ? "gekocht" : "uitgegeven";
+                $actie = $this->actie($transactie->type);
                 $naam = $transactie->gebruiker ? $transactie->gebruiker->voornaam : "Deelnemer";
 
                 return [
@@ -61,7 +61,7 @@ class TransactieService {
             ->where('groep_id', $groep_id)
             ->get()
             ->map(function ($transactie) {
-                $actie = ($transactie->type == 'opwaardering') ? "gekocht" : "uitgegeven";
+                $actie = $this->actie($transactie->type);
 
                 return [
                     'timestamp' => $transactie->created_at ? $transactie->created_at->format('Y-m-d H:i:s') : null,
@@ -105,5 +105,16 @@ class TransactieService {
             ->concat($collection2)
             ->sortByDesc('timestamp')
             ->values();
+    }
+
+    /** How a transactie type reads in the dashboard's activity ("… munten {actie}"). */
+    private function actie(?string $type): string {
+        return match ($type) {
+            'opwaardering', 'ticket' => 'gekocht',
+            'overdracht_uit' => 'gedeeld',
+            'overdracht_in' => 'ontvangen',
+            'terugstorting' => 'teruggestort',
+            default => 'uitgegeven',
+        };
     }
 }

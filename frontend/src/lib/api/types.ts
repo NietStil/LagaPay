@@ -67,6 +67,11 @@ export interface EvenementOverzicht {
   betaalbron: number | null;
   /** My one kaart of this evenement, or null when none is linked. */
   kaart: Kaart | null;
+  /**
+   * Munten of `saldo` in my active munten links (shared, not claimed, under 10 minutes): I can't spend or share them
+   * until `tot` (ISO 8601, when the last link expires). Null without active links.
+   */
+  gereserveerd: { munten: number; tot: string } | null;
 }
 
 export interface GroepLid {
@@ -229,6 +234,28 @@ export interface TicketUitnodigingResultaat {
   /** Voornaam of whoever gave it. */
   van: string | null;
   deelname: Deelname;
+}
+
+/** A new munten link (POST /evenementen/{id}/munten/delen). */
+export interface MuntenDeelLink {
+  code: string;
+  /** {link_url}/m/{code} */
+  link: string;
+  hoeveelheid: number;
+  /** ISO 8601: after this the link can't be claimed anymore. */
+  verloopt_op: string;
+  /** How long a munten link stays valid (10). */
+  geldig_minuten: number;
+}
+
+/** Claiming the munten of a munten link (POST /munt-overdrachten/{code}/ophalen). */
+export interface MuntenLinkResultaat {
+  /** ontvangen, or nothing changed: eigen_link */
+  resultaat: 'ontvangen' | 'eigen_link';
+  hoeveelheid: number;
+  evenement: EvenementBasis;
+  /** Voornaam of whoever shared them. */
+  van: string | null;
 }
 
 export interface EvenementTickets {

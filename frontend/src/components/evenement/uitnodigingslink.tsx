@@ -56,11 +56,12 @@ export function Uitnodigingslink({ link, titel, omschrijving, label = 'Uitnodigi
 /**
  * Native: the system share sheet. Web: the browser's share sheet when it has one (navigator.share),
  * otherwise copy the link to the clipboard. Last resort: show the link so it can be copied by hand.
+ * `bericht`: the text to share instead of the bare link (it should contain the link).
  */
-export async function deelLink(link: string) {
+export async function deelLink(link: string, bericht: string = link) {
   if (Platform.OS !== 'web') {
     try {
-      await Share.share({ message: link });
+      await Share.share({ message: bericht });
     } catch {
       meld('Uitnodigingslink', link);
     }
@@ -69,7 +70,7 @@ export async function deelLink(link: string) {
 
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
-      await Share.share({ message: link });
+      await Share.share({ message: bericht });
       return;
     } catch (err) {
       // The user closed the share sheet: nothing else to do.
@@ -78,8 +79,8 @@ export async function deelLink(link: string) {
   }
 
   try {
-    await navigator.clipboard.writeText(link);
-    meld('Link gekopieerd');
+    await navigator.clipboard.writeText(bericht);
+    meld(bericht === link ? 'Link gekopieerd' : 'Bericht gekopieerd');
   } catch {
     meld('Uitnodigingslink', link);
   }

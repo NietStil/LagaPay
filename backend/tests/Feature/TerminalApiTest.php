@@ -8,6 +8,7 @@ use App\Models\Groep;
 use App\Models\Kaart;
 use App\Models\KaartKoppeling;
 use App\Models\Munt;
+use App\Models\MuntOverdracht;
 use App\Models\ProductCategorie;
 use App\Models\Terminal;
 use App\Services\Evenementen\DeelnemersService;
@@ -159,6 +160,35 @@ class TerminalApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'transacties')
             ->assertJsonPath('transacties.0.totaal', 8);
+    }
+
+    public function test_gedeelde_munten_kunnen_tien_minuten_niet_worden_uitgegeven(): void
+    {
+        $this->inloggen();
+        $evenement = $this->terminalVan();
+        $pils = $this->categorie($evenement)->producten()->create(['naam' => 'Pils', 'prijs' => 2]);
+
+        $klant = Gebruiker::factory()->create();
+        $this->deelnemer($klant, $evenement);
+        Kaart::factory()->tijdelijkVoor($evenement)->create(['gebruiker_id' => $klant->id, 'uid' => 'AA11']);
+        Munt::factory()->create(['gebruiker_id' => $klant->id, 'evenement_id' => $evenement->id, 'groep_id' => null, 'hoeveelheid' => 10]);
+        // 7 of the 10 munten are in an active munten link (shared, not claimed yet).
+        MuntOverdracht::create(['code' => MuntOverdracht::nieuweCode(), 'evenement_id' => $evenement->id, 'van_gebruiker_id' => $klant->id, 'hoeveelheid' => 7]);
+
+        $url = $this->url("/terminals/{$evenement->id}/afrekenen");
+        $bestel = fn (int $aantal) => $this->postJson($url, ['kaart_uid' => 'AA11', 'producten' => [['id' => $pils->id, 'aantal' => $aantal]]]);
+
+        // 4 munten: more than the 3 that aren't shared.
+        $bestel(2)
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Niet genoeg munten: 7 van de 10 munten zijn gedeeld en kunnen pas weer worden uitgegeven als de link verloopt (na 10 minuten). Beschikbaar: 3, de bestelling kost 4.');
+        $this->assertSame(0, DB::table('transactie_producten')->count());
+
+        $bestel(1)->assertOk()->assertJsonPath('saldo', 8);
+
+        // After 10 minutes the link has expired and the munten can be spent again.
+        $this->travel(10)->minutes();
+        $bestel(2)->assertOk()->assertJsonPath('saldo', 4);
     }
 
     public function test_kaart_betaalt_uit_de_betaalbron(): void
