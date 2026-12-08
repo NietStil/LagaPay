@@ -73,7 +73,7 @@ export default function ToevoegenScreen() {
       router.replace(`/t/${link.code}`);
       return;
     }
-    // A munten link: its screen shows how many and from whom before claiming them.
+    // A munten link (or the QR code of one): its route claims them right away.
     if (link.soort === 'munten') {
       router.replace(`/m/${link.code}`);
       return;
