@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Evenement;
 use App\Models\Gebruiker;
 use App\Models\Groep;
+use App\Models\Link;
 use App\Models\Munt;
 use App\Models\MuntOverdracht;
 use App\Services\Mobiel\EvenementOverzichtService;
@@ -55,19 +56,24 @@ class MuntOverdrachtApiTest extends TestCase
             ->assertJsonPath('hoeveelheid', 12)
             ->assertJsonPath('geldig_minuten', 10)
             ->assertJsonPath('verloopt_op', now()->addMinutes(10)->toIso8601String());
-        $code = $response->json('code');
+        $code = $this->codeUit($response->json('link'));
         $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{20}$/', $code);
-        $response->assertJsonPath('link', rtrim(config('lagapay.link_url'), '/') . '/m/' . $code);
+        $response->assertJsonPath('link', rtrim(config('lagapay.link_url'), '/') . '/m/' . $code)->assertJsonMissingPath('code');
+
+        // Only the hash is stored: the plain code is nowhere in the database.
+        $this->assertDatabaseMissing('links', ['code' => $code]);
+        $this->assertDatabaseHas('links', ['soort' => 'munten', 'code_hash' => hash('sha256', $code), 'code' => null]);
 
         // Nothing leaves my saldo until it's claimed.
         $this->assertSame(30, $this->saldo($lisa, $evenement));
 
-        $ophalen = fn (string $c) => $this->postJson($this->url("/munt-overdrachten/{$c}/ophalen"));
+        $ophalen = fn (string $c) => $this->ophalen($c);
 
         $ophalen($code)->assertOk()->assertJsonPath('resultaat', 'eigen_link');
         $ophalen('onbekend')->assertNotFound()->assertExactJson(['message' => 'Deze link werkt niet (meer).']);
-        // No preview step: opening the link in the app claims it.
+        // No preview step, and no code in the URL: opening the link in the app claims it, with the code in the body.
         $this->getJson($this->url("/munt-overdrachten/{$code}"))->assertNotFound();
+        $this->postJson($this->url("/munt-overdrachten/{$code}/ophalen"))->assertNotFound();
 
         // Noor, a deelnemer, opens the link in the app: the munten are hers straight away.
         $noor = Gebruiker::factory()->create(['voornaam' => 'Noor']);
@@ -90,12 +96,12 @@ class MuntOverdrachtApiTest extends TestCase
         $evenement = $this->evenement();
         $this->deelnemer($lisa, $evenement);
         $this->munten($lisa, $evenement, 30);
-        $code = $this->postJson($this->url("/evenementen/{$evenement->id}/munten/delen"), ['hoeveelheid' => 12])->assertOk()->json('code');
+        $code = $this->postJson($this->url("/evenementen/{$evenement->id}/munten/delen"), ['hoeveelheid' => 12])->assertOk()->json('link');
 
         $noor = Gebruiker::factory()->create(['voornaam' => 'Noor']);
         $this->deelnemer($noor, $evenement);
         Sanctum::actingAs($noor);
-        $this->postJson($this->url("/munt-overdrachten/{$code}/ophalen"))
+        $this->ophalen($code)
             ->assertOk()
             ->assertJsonPath('resultaat', 'ontvangen')
             ->assertJsonPath('hoeveelheid', 12)
@@ -106,9 +112,9 @@ class MuntOverdrachtApiTest extends TestCase
         $this->assertSame(12, $this->saldo($noor, $evenement));
 
         // Logged in the transacties with the transfer types, and on the overdracht.
-        $overdracht = MuntOverdracht::where('code', $code)->firstOrFail();
+        $overdracht = $this->overdracht($code);
         $this->assertSame($noor->id, (int) $overdracht->naar_gebruiker_id);
-        $this->assertNotNull($overdracht->opgehaald_op);
+        $this->assertNotNull($overdracht->link->gebruikt_op);
         $this->assertDatabaseHas('transacties', ['id' => $overdracht->uit_transactie_id, 'gebruiker_id' => $lisa->id, 'type' => 'overdracht_uit', 'hoeveelheid' => 12, 'groep_id' => null]);
         $this->assertDatabaseHas('transacties', ['id' => $overdracht->in_transactie_id, 'gebruiker_id' => $noor->id, 'type' => 'overdracht_in', 'hoeveelheid' => 12, 'groep_id' => null]);
 
@@ -130,7 +136,7 @@ class MuntOverdrachtApiTest extends TestCase
         $sam = Gebruiker::factory()->create();
         $this->deelnemer($sam, $evenement);
         Sanctum::actingAs($sam);
-        $this->postJson($this->url("/munt-overdrachten/{$code}/ophalen"))
+        $this->ophalen($code)
             ->assertStatus(409)
             ->assertJsonPath('reden', 'opgehaald')
             ->assertJsonPath('message', 'Deze munten zijn al opgehaald.');
@@ -143,14 +149,14 @@ class MuntOverdrachtApiTest extends TestCase
         $evenement = $this->evenement();
         $this->deelnemer($lisa, $evenement);
         $this->munten($lisa, $evenement, 10);
-        $code = $this->postJson($this->url("/evenementen/{$evenement->id}/munten/delen"), ['hoeveelheid' => 4])->assertOk()->json('code');
+        $code = $this->postJson($this->url("/evenementen/{$evenement->id}/munten/delen"), ['hoeveelheid' => 4])->assertOk()->json('link');
 
         $noor = Gebruiker::factory()->create();
         $this->deelnemer($noor, $evenement);
         Sanctum::actingAs($noor);
 
         $this->travel(10)->minutes();
-        $this->postJson($this->url("/munt-overdrachten/{$code}/ophalen"))
+        $this->ophalen($code)
             ->assertStatus(410)
             ->assertJsonPath('reden', 'verlopen')
             ->assertJsonPath('message', 'Deze link is verlopen. Vraag om een nieuwe link.');
@@ -160,11 +166,11 @@ class MuntOverdrachtApiTest extends TestCase
         // Just before that it still works.
         $this->travelBack();
         Sanctum::actingAs($lisa);
-        $nieuw = $this->postJson($this->url("/evenementen/{$evenement->id}/munten/delen"), ['hoeveelheid' => 4])->assertOk()->json('code');
+        $nieuw = $this->postJson($this->url("/evenementen/{$evenement->id}/munten/delen"), ['hoeveelheid' => 4])->assertOk()->json('link');
         Sanctum::actingAs($noor);
         $this->travel(9)->minutes();
         $this->travel(59)->seconds();
-        $this->postJson($this->url("/munt-overdrachten/{$nieuw}/ophalen"))->assertOk()->assertJsonPath('resultaat', 'ontvangen');
+        $this->ophalen($nieuw)->assertOk()->assertJsonPath('resultaat', 'ontvangen');
     }
 
     public function test_gedeelde_munten_zijn_gereserveerd_tot_de_link_verloopt(): void
@@ -192,14 +198,13 @@ class MuntOverdrachtApiTest extends TestCase
         // The first link expires after 10 minutes: its 6 munten are free again.
         $this->travel(8)->minutes();
         $overzicht()->assertJsonPath('gereserveerd.munten', 4);
-        $delen(6)->assertOk();
+        $code = $delen(6)->assertOk()->json('link');
 
         // A claimed link isn't reserved anymore: the munten are gone.
         $noor = Gebruiker::factory()->create();
         $this->deelnemer($noor, $evenement);
-        $code = MuntOverdracht::where('hoeveelheid', 6)->latest('id')->value('code');
         Sanctum::actingAs($noor);
-        $this->postJson($this->url("/munt-overdrachten/{$code}/ophalen"))->assertOk();
+        $this->ophalen($code)->assertOk();
         Sanctum::actingAs($lisa);
         $overzicht()->assertJsonPath('saldo', 4)->assertJsonPath('gereserveerd.munten', 4);
 
@@ -213,7 +218,7 @@ class MuntOverdrachtApiTest extends TestCase
         $evenement = $this->evenement();
         $this->deelnemer($lisa, $evenement);
         $this->munten($lisa, $evenement, 10);
-        $code = $this->postJson($this->url("/evenementen/{$evenement->id}/munten/delen"), ['hoeveelheid' => 8])->assertOk()->json('code');
+        $code = $this->postJson($this->url("/evenementen/{$evenement->id}/munten/delen"), ['hoeveelheid' => 8])->assertOk()->json('link');
 
         // Shared munten are reserved, but the saldo can still drop in ways that skip that check (e.g. a dev afrekening).
         Munt::where('gebruiker_id', $lisa->id)->update(['hoeveelheid' => 5]);
@@ -221,14 +226,14 @@ class MuntOverdrachtApiTest extends TestCase
         $noor = Gebruiker::factory()->create();
         $this->deelnemer($noor, $evenement);
         Sanctum::actingAs($noor);
-        $this->postJson($this->url("/munt-overdrachten/{$code}/ophalen"))
+        $this->ophalen($code)
             ->assertStatus(409)
             ->assertJsonPath('reden', 'niet_genoeg')
             ->assertJsonPath('message', 'Lisa heeft niet genoeg munten meer om dit te delen.');
 
         $this->assertSame(5, $this->saldo($lisa, $evenement));
         $this->assertSame(0, $this->saldo($noor, $evenement));
-        $this->assertNull(MuntOverdracht::where('code', $code)->value('opgehaald_op'));
+        $this->assertNull($this->overdracht($code)->link->gebruikt_op);
     }
 
     public function test_alleen_deelnemers_van_een_open_evenement(): void
@@ -241,8 +246,8 @@ class MuntOverdrachtApiTest extends TestCase
         $this->postJson($this->url("/evenementen/{$evenement->id}/munten/delen"), ['hoeveelheid' => 1])->assertNotFound();
 
         $this->deelnemer($lisa, $evenement);
-        $code = $this->postJson($this->url("/evenementen/{$evenement->id}/munten/delen"), ['hoeveelheid' => 4])->assertOk()->json('code');
-        $ophalen = fn () => $this->postJson($this->url("/munt-overdrachten/{$code}/ophalen"));
+        $code = $this->postJson($this->url("/evenementen/{$evenement->id}/munten/delen"), ['hoeveelheid' => 4])->assertOk()->json('link');
+        $ophalen = fn () => $this->ophalen($code);
 
         // Not a deelnemer (also not of an evenement without tickets): no access, and no joining through the link.
         $buitenstaander = Gebruiker::factory()->create();
@@ -273,10 +278,29 @@ class MuntOverdrachtApiTest extends TestCase
     public function test_munt_links_na_drie_mislukte_pogingen_even_geblokkeerd(): void
     {
         $this->inloggen();
-        $this->postJson($this->url('/munt-overdrachten/gok1/ophalen'))->assertNotFound();
-        $this->postJson($this->url('/munt-overdrachten/gok2/ophalen'))->assertNotFound();
-        $this->postJson($this->url('/munt-overdrachten/gok3/ophalen'))->assertNotFound();
-        $this->postJson($this->url('/munt-overdrachten/gok4/ophalen'))->assertStatus(429)->assertHeader('Retry-After');
+        $this->ophalen('gok1')->assertNotFound();
+        $this->ophalen('gok2')->assertNotFound();
+        $this->ophalen('gok3')->assertNotFound();
+        $this->ophalen('gok4')->assertStatus(429)->assertHeader('Retry-After');
+    }
+
+    /** Claims a munten link: the code (or the whole link) goes in the body. */
+    private function ophalen(string $linkOfCode): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson($this->url('/munt-overdrachten/ophalen'), ['code' => $this->codeUit($linkOfCode)]);
+    }
+
+    private function codeUit(string $linkOfCode): string
+    {
+        return basename($linkOfCode);
+    }
+
+    /** The share of a munten link, found the way the API does: by the hash of its code. */
+    private function overdracht(string $linkOfCode): MuntOverdracht
+    {
+        $link = Link::vind(Link::MUNTEN, $this->codeUit($linkOfCode));
+
+        return MuntOverdracht::with('link')->where('link_id', $link->id)->firstOrFail();
     }
 
     private function url(string $pad): string

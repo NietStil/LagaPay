@@ -186,8 +186,8 @@ export interface TicketQr {
   /** Scanned at the entrance. */
   gebruikt: boolean;
   gebruikt_op: string | null;
-  /** This ticket's own link ("{link_url}/t/{code}") to give it to one friend; null when it can't be given (used, gesloten). */
-  deel_link: string | null;
+  /** Whether it can be given to a friend (unused, evenement open): `deelTicket()` makes the link, which is never shown again. */
+  kan_delen: boolean;
   /** Voornaam of the friend who gave me this ticket. */
   gekregen_van: string | null;
 }
@@ -238,8 +238,7 @@ export interface TicketUitnodigingResultaat {
 
 /** A new munten link (POST /evenementen/{id}/munten/delen). */
 export interface MuntenDeelLink {
-  code: string;
-  /** {link_url}/m/{code} */
+  /** {link_url}/m/{code}: only returned now, for the message (the backend keeps only the hash of the code). */
   link: string;
   hoeveelheid: number;
   /** ISO 8601: after this the link can't be claimed anymore. */
@@ -248,7 +247,7 @@ export interface MuntenDeelLink {
   geldig_minuten: number;
 }
 
-/** Claiming the munten of a munten link (POST /munt-overdrachten/{code}/ophalen). */
+/** Claiming the munten of a munten link (POST /munt-overdrachten/ophalen { code }). */
 export interface MuntenLinkResultaat {
   /** ontvangen, or nothing changed: eigen_link */
   resultaat: 'ontvangen' | 'eigen_link';

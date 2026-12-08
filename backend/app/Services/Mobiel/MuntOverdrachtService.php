@@ -4,6 +4,7 @@ namespace App\Services\Mobiel;
 
 use App\Models\Evenement;
 use App\Models\Gebruiker;
+use App\Models\Link;
 use App\Models\Munt;
 use App\Models\MuntOverdracht;
 use App\Services\Mobiel\Exceptions\MuntOverdrachtFout;
@@ -40,18 +41,20 @@ class MuntOverdrachtService {
             throw new MuntOverdrachtFout('Je hebt niet genoeg munten.', 422, ['reden' => 'niet_genoeg']);
         }
 
+        // Only the hash of the code is stored: the link below is the only time it exists in plain text (it goes in the message).
+        [$link, $code] = Link::geheim(Link::MUNTEN, 20, MuntOverdracht::GELDIG_MINUTEN);
+
         $overdracht = MuntOverdracht::create([
-            'code'             => MuntOverdracht::nieuweCode(),
+            'link_id'          => $link->id,
             'evenement_id'     => $evenement->id,
             'van_gebruiker_id' => $ik->id,
             'hoeveelheid'      => $hoeveelheid,
         ]);
 
         return [
-            'code'           => $overdracht->code,
-            'link'           => $overdracht->link(),
+            'link'           => Link::url(Link::MUNTEN, $code),
             'hoeveelheid'    => $overdracht->hoeveelheid,
-            'verloopt_op'    => $this->weergave->datum($overdracht->verlooptOp()),
+            'verloopt_op'    => $this->weergave->datum($link->verloopt_op),
             'geldig_minuten' => MuntOverdracht::GELDIG_MINUTEN,
         ];
     }
@@ -69,14 +72,16 @@ class MuntOverdrachtService {
      * @throws MuntOverdrachtFout 403 gesloten / geen_toegang, 409 opgehaald / niet_genoeg, 410 verlopen
      */
     public function accepteer(Gebruiker $ik, string $code): array {
-        $overdracht = MuntOverdracht::with(['evenement', 'van'])->where('code', $code)->firstOrFail();
+        $link = Link::vind(Link::MUNTEN, $code) ?? throw (new ModelNotFoundException())->setModel(MuntOverdracht::class);
+        $overdracht = MuntOverdracht::with(['evenement', 'van'])->where('link_id', $link->id)->firstOrFail();
         $evenement = $overdracht->evenement;
         $gever = $overdracht->van;
 
         $resultaat = DB::transaction(function () use ($ik, $overdracht, $evenement, $gever) {
             // Locked and read again, so two friends opening the link at once can't both get the munten.
             $vergrendeld = MuntOverdracht::lockForUpdate()->findOrFail($overdracht->id);
-            $status = $this->status($ik, $vergrendeld, $evenement);
+            $link = Link::lockForUpdate()->findOrFail($vergrendeld->link_id);
+            $status = $this->status($ik, $vergrendeld, $link, $evenement);
 
             if ($status !== 'beschikbaar') {
                 return $status;
@@ -102,8 +107,8 @@ class MuntOverdrachtService {
                 'naar_gebruiker_id' => $ik->id,
                 'uit_transactie_id' => $uit->id,
                 'in_transactie_id'  => $in->id,
-                'opgehaald_op'      => now(),
             ]);
+            $link->update(['gebruikt_op' => now()]);
 
             return 'ontvangen';
         });
@@ -128,14 +133,14 @@ class MuntOverdrachtService {
     }
 
     /** beschikbaar, or why not: eigen_link, opgehaald, verlopen, gesloten, geen_toegang (not a deelnemer, or blocked). */
-    protected function status(Gebruiker $ik, MuntOverdracht $overdracht, Evenement $evenement): string {
+    protected function status(Gebruiker $ik, MuntOverdracht $overdracht, Link $link, Evenement $evenement): string {
         if ((int) $overdracht->van_gebruiker_id === $ik->id) {
             return 'eigen_link';
         }
-        if ($overdracht->opgehaald_op !== null) {
+        if ($link->gebruikt_op !== null || $link->ingetrokken_op !== null) {
             return 'opgehaald';
         }
-        if ($overdracht->isVerlopen()) {
+        if ($link->isVerlopen()) {
             return 'verlopen';
         }
         if (! $evenement->open) {

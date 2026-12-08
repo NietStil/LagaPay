@@ -12,11 +12,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * One bought ticket (a row of gebruiker_ticket): its own QR code, and whether it was used at the entrance.
  *
  * `gebruiker_id` is the holder, `gekocht_door` the buyer (who paid; null on rows added without it, which then
- * count as bought by the holder). Every ticket has a `deel_code`: its own link ({link_url}/t/{deel_code}) that
- * gives exactly this ticket to a friend. The holder can send it while the ticket is unused (kanDelen()), also when
- * they got it from someone else. A friend claiming it becomes the holder and the ticket gets a new QR code and a
- * new deel_code, so the old link stops working and the new holder can pass it on. Every claim is logged in
- * `overdrachten` (from whom, to whom, when). `munten_uitgekeerd`: the included munten were credited.
+ * count as bought by the holder). While the ticket is unused (kanDelen()) the holder can make a link that gives
+ * exactly this ticket to a friend ({link_url}/t/{code}, `deel_link_id` → links). Only its hash is stored: the plain
+ * code is only in the message that was sent, and a new link replaces the previous one. A friend claiming it becomes
+ * the holder, the link is used up and the ticket gets a new QR code; the new holder can make their own link. Every
+ * claim is logged in `overdrachten` (from whom, to whom, when). `munten_uitgekeerd`: the included munten were credited.
  */
 class GekochtTicket extends Model
 {
@@ -30,7 +30,7 @@ class GekochtTicket extends Model
         'ticket_id',
         'gekocht_door',
         'code',
-        'deel_code',
+        'deel_link_id',
         'gebruikt',
         'gebruikt_op',
         'munten_uitgekeerd',
@@ -67,10 +67,16 @@ class GekochtTicket extends Model
         return (int) ($this->gekocht_door ?? $this->gebruiker_id);
     }
 
-    /** Can be given to a friend with its link: it wasn't used. */
+    /** Can be given to a friend with a link: it wasn't used. */
     public function kanDelen(): bool
     {
-        return $this->deel_code !== null && ! $this->gebruikt;
+        return ! $this->gebruikt;
+    }
+
+    /** The current link that gives this ticket to a friend (only its hash is stored). */
+    public function deelLink(): BelongsTo
+    {
+        return $this->belongsTo(Link::class, 'deel_link_id');
     }
 
     /** Every claim of this ticket through its link, oldest first. */
@@ -85,13 +91,10 @@ class GekochtTicket extends Model
         return $this->hasOne(TicketOverdracht::class, 'gekocht_ticket_id')->latestOfMany('id');
     }
 
-    /** The link that gives this ticket to a friend. */
-    public function deelLink(): ?string
-    {
-        return $this->deel_code === null ? null : rtrim((string) config('lagapay.link_url'), '/') . '/t/' . $this->deel_code;
-    }
-
-    /** A new unguessable code for a ticket link (20 nanoid characters, about 120 bits, like the QR code). */
+    /**
+     * A code for the old `deel_code` column. Only used by migration 2026_11_27_100000 (the column moved to links, as a
+     * hash, in 2026_12_08_100000); new ticket links are made with Link::geheim().
+     */
     public static function nieuweDeelCode(): string
     {
         return CodeService::uniekeCode(static::class, 20, 'deel_code');

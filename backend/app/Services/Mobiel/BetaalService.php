@@ -62,7 +62,7 @@ class BetaalService {
 
     /**
      * Buys several tickets in one go. $bestelling is [ticket id => ['aantal' => n]]. Every ticket is its own row with
-     * its own QR code and its own link to give it to a friend (deel_code). The included munten go to the holder when
+     * its own QR code (a link to give it to a friend is made when the holder shares it). The included munten go to the holder when
      * the ticket is scanned, so nothing is credited here.
      *
      * A ticket type with a capaciteit sells at most that many (counted under a lock, so two buyers can't both get
@@ -107,8 +107,7 @@ class BetaalService {
                         'ticket_id'    => $tickets[$ticketId]->id,
                         'gekocht_door' => $gebruiker->id,
                         'code'         => GekochtTicket::nieuweCode(),
-                        // Its link for a friend (TicketOverdrachtService).
-                        'deel_code'    => GekochtTicket::nieuweDeelCode(),
+                        // No link for a friend yet: the holder makes one when giving it away (TicketOverdrachtService::deelLink()).
                     ]);
                 }
             }

@@ -19,6 +19,17 @@ trait BeperktLinkPogingen
     /** How long that lasts, counted from the first failure. */
     protected int $blokkadeSeconden = 600;
 
+    /**
+     * The link code from the request body. Codes go in the body, not the URL, so they don't end up in access logs.
+     * A missing or malformed code counts as a failed attempt (an unknown link).
+     */
+    protected function linkCode(Request $request): string
+    {
+        $code = $request->input('code');
+
+        return is_string($code) && preg_match('/^[A-Za-z0-9_-]{1,64}$/', $code) ? $code : '';
+    }
+
     /** @param  callable(): JsonResponse  $poging */
     protected function beperkt(Request $request, string $soort, string $gelukt, callable $poging): JsonResponse
     {

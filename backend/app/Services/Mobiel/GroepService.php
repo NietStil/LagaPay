@@ -9,7 +9,6 @@ use App\Models\Munt;
 use App\Models\Transactie;
 use App\Services\Mobiel\Exceptions\DeelnameGeweigerd;
 use App\Services\Mobiel\Exceptions\GroepConflictException;
-use App\Services\CodeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -99,7 +98,7 @@ class GroepService {
      * @throws GroepConflictException already in another groep of the evenement
      */
     public function join(Gebruiker $gebruiker, string $code): Groep {
-        $groep = Groep::with('evenement')->where('code', $code)->orderBy('id')->firstOrFail();
+        $groep = Groep::with('evenement')->metCode($code)->orderBy('id')->firstOrFail();
 
         // Same rules as joining the evenement (a scanned ticket for evenementen with tickets). Checked outside the
         // transaction, so the view it may remember for the tickets screen is kept.
@@ -156,8 +155,7 @@ class GroepService {
             $groep = Groep::create([
                 'naam'         => $naam,
                 'evenement_id' => $evenement->id,
-                // 10 characters, the same format as the existing groep codes.
-                'code'         => CodeService::uniekeCode(Groep::class, 10),
+                // The invite link (links, 10 characters) is made by Groep's creating hook.
             ]);
             $groep->gebruikers()->attach($gebruiker->id);
 

@@ -11,8 +11,8 @@ interface MijnTicket {
     munten: number;
     gebruikt: boolean;
     gebruikt_op: string | null;
-    /** This ticket's own link to give it to one friend; null when it can't be given. */
-    deel_link: string | null;
+    /** Whether it can be given to a friend: the link for that is made (and only shown) in the LagaPay app. */
+    kan_delen: boolean;
     gekregen_van: string | null;
 }
 
@@ -139,11 +139,8 @@ function MijnTicketKaart({ ticket }: { ticket: MijnTicket }) {
             </div>
             <p className={`mt-3 font-semibold ${ticket.gebruikt ? 'text-zinc-400' : 'text-white'}`}>{ticket.naam}</p>
             <p className="text-sm text-zinc-400">{status}</p>
-            {ticket.deel_link && (
-                <div className="mt-2 space-y-1">
-                    <p className="text-xs text-zinc-500">Geef dit ticket aan een vriend met deze link (openen in de LagaPay-app):</p>
-                    <code className="block break-all rounded-lg bg-zinc-950 px-3 py-2 text-sm text-purple-300">{ticket.deel_link}</code>
-                </div>
+            {ticket.kan_delen && (
+                <p className="mt-2 text-xs text-zinc-500">Geef dit ticket aan een vriend via &ldquo;Geef aan een vriend&rdquo; in de LagaPay-app.</p>
             )}
         </div>
     );

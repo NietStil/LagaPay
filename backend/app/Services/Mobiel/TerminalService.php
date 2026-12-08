@@ -56,7 +56,7 @@ class TerminalService {
      * @throws \DomainException evenement gesloten, or blocked for this evenement
      */
     public function koppel(Gebruiker $gebruiker, string $code): Evenement {
-        $evenement = Evenement::where('terminal_code', $code)->first();
+        $evenement = Evenement::metTerminalCode($code)->first();
 
         if (! $evenement) {
             throw (new ModelNotFoundException())->setModel(Evenement::class);

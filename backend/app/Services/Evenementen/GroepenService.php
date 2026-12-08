@@ -3,6 +3,7 @@
 namespace App\Services\Evenementen;
 
 use App\Models\Groep;
+use App\Models\Link;
 
 class GroepenService {
     public function getGroepen($id, $request = null) {
@@ -20,7 +21,7 @@ class GroepenService {
             $search = '%' . $request->query('search') . '%';
             $query->where(function ($q) use ($search) {
                 $q->where('naam', 'like', $search)
-                    ->orWhere('code', 'like', $search);
+                    ->orWhereIn('link_id', Link::select('id')->where('soort', Link::GROEP)->where('code', 'like', $search));
             });
         }
 

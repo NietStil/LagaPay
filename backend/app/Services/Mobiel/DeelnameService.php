@@ -28,7 +28,7 @@ class DeelnameService {
      * @throws DeelnameGeweigerd gesloten or geblokkeerd (and I'm not a deelnemer)
      */
     public function bekijk(Gebruiker $gebruiker, string $code): array {
-        $evenement = Evenement::where('code', $code)->firstOrFail();
+        $evenement = Evenement::metCode($code)->firstOrFail();
         $feiten = $this->feiten($gebruiker->id, $evenement);
 
         // A deelnemer may still open a gesloten evenement (e.g. to terugstorten); others get the join answer.

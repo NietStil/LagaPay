@@ -162,8 +162,8 @@ class TicketOverzichtService {
                 'munten'       => $gekocht->ticket->munten,
                 'gebruikt'     => $gekocht->gebruikt,
                 'gebruikt_op'  => $this->weergave->datum($gekocht->gebruikt_op),
-                // The link that gives this ticket to a friend: while unused and the evenement is open.
-                'deel_link'    => $gekocht->kanDelen() && $evenement->open ? $gekocht->deelLink() : null,
+                // Whether I can give it to a friend (POST .../mijn-tickets/{id}/delen makes the link; it's never shown again).
+                'kan_delen'    => $gekocht->kanDelen() && $evenement->open,
                 // Set when a friend gave me this ticket: their voornaam (rows from before the log: the buyer's).
                 'gekregen_van' => $gekocht->laatsteOverdracht
                     ? $gekocht->laatsteOverdracht->van?->voornaam
@@ -200,15 +200,12 @@ class TicketOverzichtService {
             ->all();
     }
 
-    /** Tickets added without codes (seeders, attach()) get them, so every ticket has a QR code and a link. */
+    /** Tickets added without a QR code (seeders, attach()) get one. */
     protected function zorgVoorCodes(int $gebruikerId): void {
         GekochtTicket::where('gebruiker_id', $gebruikerId)
-            ->where(fn ($query) => $query->whereNull('code')->orWhereNull('deel_code'))
+            ->whereNull('code')
             ->get()
-            ->each(fn (GekochtTicket $gekocht) => $gekocht->update([
-                'code'      => $gekocht->code ?? GekochtTicket::nieuweCode(),
-                'deel_code' => $gekocht->deel_code ?? GekochtTicket::nieuweDeelCode(),
-            ]));
+            ->each(fn (GekochtTicket $gekocht) => $gekocht->update(['code' => GekochtTicket::nieuweCode()]));
     }
 
     protected function mijnTicketIds(int $gebruikerId): \Illuminate\Database\Query\Builder {

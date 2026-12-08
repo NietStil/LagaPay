@@ -132,15 +132,23 @@ export async function koopTickets(evenementId: number | string, tickets: TicketB
   return res.data;
 }
 
+// Link codes always go in the request body, never in the URL, so they don't end up in server logs.
+
+/** A new link that gives one of my tickets to a friend. Only returned now (for the message); the previous link stops working. */
+export async function deelTicket(evenementId: number | string, ticketId: number): Promise<{ link: string }> {
+  const res = await apiClient.post(`/evenementen/${evenementId}/mijn-tickets/${ticketId}/delen`);
+  return res.data;
+}
+
 /** Opening a ticket link, before claiming: which ticket it is, from whom, and whether I can claim it. */
 export async function getTicketUitnodiging(code: string): Promise<TicketUitnodigingVoorbeeld> {
-  const res = await apiClient.get(`/ticket-uitnodigingen/${encodeURIComponent(code)}`);
+  const res = await apiClient.post('/ticket-uitnodigingen/bekijken', { code });
   return res.data;
 }
 
 /** Claims the ticket of a ticket link (and joins the evenement when allowed). */
 export async function accepteerTicketUitnodiging(code: string): Promise<TicketUitnodigingResultaat> {
-  const res = await apiClient.post(`/ticket-uitnodigingen/${encodeURIComponent(code)}/accepteren`);
+  const res = await apiClient.post('/ticket-uitnodigingen/accepteren', { code });
   return res.data;
 }
 
@@ -152,7 +160,7 @@ export async function deelMunten(evenementId: number | string, hoeveelheid: numb
 
 /** Claims the munten of a munten link (only as a deelnemer of its evenement, within 10 minutes of sharing). */
 export async function haalMuntenOp(code: string): Promise<MuntenLinkResultaat> {
-  const res = await apiClient.post(`/munt-overdrachten/${encodeURIComponent(code)}/ophalen`);
+  const res = await apiClient.post('/munt-overdrachten/ophalen', { code });
   return res.data;
 }
 

@@ -43,15 +43,22 @@ Until Mollie exists, opwaarderen and tickets kopen are **test betalingen**: book
 - **Gekochte tickets**: every `gebruiker_ticket` row is one bought ticket with its own `code` (20 nanoid characters) for its QR code
   (QR content `LAGAPAY-TICKET:{code}`). Scanning at the entrance sets `gebruikt` and `gebruikt_op`. Rows added without a code
   (seeders, `attach()`) get one when their owner opens `mijn-tickets`.
-- **Tickets for friends**: `gebruiker_id` is the holder, `gekocht_door` the buyer. **Every ticket has its own link**
-  (`gebruiker_ticket.deel_code`, 20 characters, `{link_url}/t/{deel_code}`); there is nothing to choose or switch on. The holder can send it to one
-  friend while the ticket is unused (`deel_link` in `mijn-tickets`), **also a ticket they received**; it claims **exactly that
-  ticket**. Claiming moves the row to the friend with a **new code** (the giver's QR stops working) and a **new `deel_code`** (the old
-  link stops working, 404; the friend can pass it on with theirs). `gekocht_door` stays the buyer (who paid). Every claim is logged in
+- **Links** (`links` table): every shared link has one row (`soort`: evenement, groep, terminal, ticket, munten; `created_at`,
+  `verloopt_op`, `gebruikt_op`, `ingetrokken_op`) and the owning row points to it (`evenementen.link_id`, `evenementen.terminal_link_id`,
+  `groepen.link_id`, `gebruiker_ticket.deel_link_id`, `munt_overdrachten.link_id`). Evenement, groep and terminal codes are stored as
+  they are (`code`, shown again on the dashboard and in the app). **Links that hand over money (ticket, munten) store only the
+  sha256 of their code** (`code_hash`): the plain link is returned once, when it is made, for the message, and exists nowhere else
+  (not in the database, not in a later API response). Link codes are always sent in the **request body**, never in the URL, so they
+  don't end up in server logs.
+- **Tickets for friends**: `gebruiker_id` is the holder, `gekocht_door` the buyer. While a ticket is unused the holder (**also of a
+  ticket they received**) can make a link for it (`POST .../mijn-tickets/{ticket}/delen`, 20 characters, `{link_url}/t/{code}`) and
+  send it to one friend; it claims **exactly that ticket**. Making a new link revokes the ticket's previous one. Claiming moves the row
+  to the friend with a **new code** (the giver's QR stops working) and uses up the link (404 afterwards); the friend makes their own
+  link to pass it on. `gekocht_door` stays the buyer (who paid). Every claim is logged in
   `ticket_overdrachten` (`gekocht_ticket_id`, `van_gebruiker_id`, `naar_gebruiker_id`, `created_at`): "gekregen van" and "gegeven aan"
   come from there, and whoever gave a ticket away can still open the evenement's tickets screens. A friend gets at most one ticket per
   evenement, and none when they already hold a ticket for it. The friend joins the evenement when the deelname rules allow it (for evenementen with tickets: when the
-  ticket is scanned). Rows added without codes (seeders) get a `deel_code` when their holder opens `mijn-tickets`.
+  ticket is scanned).
 - **Munten of a ticket** (`tickets.munten`) are credited **per ticket when it is scanned** at the entrance, to its holder at that
   moment (one `ticket` transactie per payout, `gebruiker_ticket.munten_uitgekeerd`). Buying or receiving a ticket credits nothing,
   and scanning one ticket doesn't pay out the holder's other tickets. A holder who isn't a deelnemer when scanned (gesloten,
@@ -252,7 +259,7 @@ Body line: `{ id: number; aantal: number }`.
     qr: string;                  // QR content: "LAGAPAY-TICKET:{code}"
     naam: string; prijs: string; munten: number | null;
     gebruikt: boolean; gebruikt_op: string | null;
-    deel_link: string | null;    // "{link_url}/t/{deel_code}" to give it to one friend; null when used or gesloten
+    kan_delen: boolean;          // unused and evenement open: POST .../mijn-tickets/{id}/delen makes a link (never shown again)
     gekregen_van: string | null; // voornaam of the friend who gave me this ticket
   }[];                           // tickets I hold: prijs asc, then bought first
   weggegeven: {                  // tickets I gave to friends (ticket_overdrachten), oldest first
@@ -266,9 +273,13 @@ Body line: `{ id: number; aantal: number }`.
 ```
 Same access as the tickets (ticket holders, and whoever gave one away, are allowed).
 
-`GET /ticket-uitnodigingen/{code}` → `TicketUitnodigingVoorbeeld`
-Opening a ticket link, before claiming (the app route `t/[code]` shows it with "Ticket ophalen"). 404 unknown link.
-`deel_code` is 20 characters (`[A-Za-z0-9_-]`). **Limited per gebruiker**: after 3 failed attempts on this endpoint or on
+`POST /evenementen/{id}/mijn-tickets/{ticket}/delen` → `{ link }`
+A new link that gives this ticket of mine to a friend (`{link_url}/t/{code}`, code 20 characters `[A-Za-z0-9_-]`). Only returned
+now, for the message: the backend keeps only its hash. The ticket's previous link stops working. 404 not my ticket of this evenement;
+409 `{ message, reden: 'gebruikt' }`; 422 `{ message, reden: 'gesloten' }`.
+
+`POST /ticket-uitnodigingen/bekijken` `{ code }` → `TicketUitnodigingVoorbeeld`
+Opening a ticket link, before claiming (the app route `t/[code]` shows it with "Ticket ophalen"). 404 unknown, used or replaced link. **Limited per gebruiker**: after 3 failed attempts on this endpoint or on
 `accepteren` (any 4xx: unknown link, refused claim) both answer 429 `{ message }` with `Retry-After` until 10 minutes after the
 first failure. A successful claim clears the count; "nothing changed" answers (`eigen_link`, `al_ticket`) don't count.
 ```ts
@@ -283,7 +294,7 @@ TicketUitnodigingVoorbeeld = {
 `eigen_link`: I hold this ticket; `al_ticket`: I hold a ticket for this evenement already; `gebruikt`: used at the entrance. A link of
 a ticket that changed hands is a 404.
 
-`POST /ticket-uitnodigingen/{code}/accepteren` → `{ resultaat, evenement: EvenementBasis, van: string | null, deelname: Deelname }`
+`POST /ticket-uitnodigingen/accepteren` `{ code }` → `{ resultaat, evenement: EvenementBasis, van: string | null, deelname: Deelname }`
 Claims the ticket of this link, then joins the evenement when `deelname.kan_deelnemen` (in practice: the friend becomes a deelnemer
 when the ticket is scanned at the entrance). `resultaat`: `gekregen`, or nothing changed: `al_ticket` | `eigen_link`. `van`: who gave it.
 404 unknown link; 403 DeelnameWeigering `gesloten` / `geblokkeerd`; 409 `{ message, reden, evenement_id }`: `gebruikt`, or `opgehaald`
@@ -291,7 +302,8 @@ when the ticket is scanned at the entrance). `resultaat`: `gekregen`, or nothing
 
 ### Munten delen
 
-`POST /evenementen/{id}/munten/delen` `{ hoeveelheid }` → `{ code, link, hoeveelheid, verloopt_op, geldig_minuten }` (deelnemers)
+`POST /evenementen/{id}/munten/delen` `{ hoeveelheid }` → `{ link, hoeveelheid, verloopt_op, geldig_minuten }` (deelnemers)
+`link` is only returned now, for the message: the backend keeps only the hash of its code.
 A link (`{link_url}/m/{code}`, `code` 20 characters `[A-Za-z0-9_-]`) for `hoeveelheid` of my **persoonlijke** munten, 1 up to my saldo
 minus the munten already in my active links (422 validation error on `hoeveelheid` otherwise; 422 `{ message, reden: 'gesloten' }` when the evenement is gesloten). The link can be
 claimed for `geldig_minuten` (10) minutes, until `verloopt_op`. Nothing leaves my saldo yet: the munten move when a friend claims the link.
@@ -300,7 +312,7 @@ them) or share them again. After the 10 minutes, unclaimed munten are spendable 
 `gereserveerd: { munten, tot } | null` (`tot`: when the last active link expires).
 Every call makes a new link; each can be claimed once.
 
-`POST /munt-overdrachten/{code}/ophalen` → `{ resultaat, hoeveelheid, evenement: EvenementBasis, van: string | null }`
+`POST /munt-overdrachten/ophalen` `{ code }` → `{ resultaat, hoeveelheid, evenement: EvenementBasis, van: string | null }`
 There is no preview: the app calls this as soon as the link is opened (route `m/[code]`) and shows "x munten ontvangen van y".
 Only a non-blocked **deelnemer** of the evenement can claim (the link doesn't make you one). Moves the munten from the giver's persoonlijke
 wallet to mine: an `overdracht_uit` transactie on the giver and `overdracht_in` on me (both without groep). `resultaat`: `ontvangen`, or
@@ -349,11 +361,11 @@ message whether or not the email has an account (and no new mail within 60 s of 
 
 - Evenement: `https://lagapay.nl/e/{evenement.code}` and `lagapay://e/{code}` → app route `src/app/e/[code].tsx` → `POST /evenementen/bekijk`,
   then the evenement, `POST /evenementen/join` + the evenement, or the tickets screen (see `src/lib/deelnemen.ts`).
-- Ticket for a friend (one link per ticket): `https://lagapay.nl/t/{deel_code}` and `lagapay://t/{deel_code}` → app route
-  `src/app/t/[code].tsx` → `GET /ticket-uitnodigingen/{code}` (which ticket, from whom), "Ticket ophalen" →
-  `POST /ticket-uitnodigingen/{code}/accepteren`, then the evenement (deelnemer) or its tickets screen.
+- Ticket for a friend (one active link per ticket): `https://lagapay.nl/t/{code}` and `lagapay://t/{code}` → app route
+  `src/app/t/[code].tsx` → `POST /ticket-uitnodigingen/bekijken` `{ code }` (which ticket, from whom), "Ticket ophalen" →
+  `POST /ticket-uitnodigingen/accepteren` `{ code }`, then the evenement (deelnemer) or its tickets screen.
 - Munten from a friend: `https://lagapay.nl/m/{code}` and `lagapay://m/{code}` → app route `src/app/m/[code].tsx` (no screen of its own)
-  → `POST /munt-overdrachten/{code}/ophalen` right away, then the evenement with the popup "x munten ontvangen van y" (or the reason it
+  → `POST /munt-overdrachten/ophalen` `{ code }` right away, then the evenement with the popup "x munten ontvangen van y" (or the reason it
   failed, on the evenementen tab). The website has no `/m/` page: claiming only works in the app, logged in.
 - Groep: `https://lagapay.nl/g/{groep.code}` and `lagapay://g/{code}` → app route `src/app/g/[code].tsx` → `POST /groepen/join`
   (refused with `ticket_nodig` / `niet_gescand` → the evenement's tickets screen).
