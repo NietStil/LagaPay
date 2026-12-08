@@ -2,16 +2,16 @@
 
 namespace App\Models;
 
-use App\Services\CodeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Munten shared through a link ({link_url}/m/{code}): `hoeveelheid` munten from `van` to whoever claims it first
- * (`naar`, `opgehaald_op`), within GELDIG_MINUTEN of creating it. The munten leave the giver's persoonlijke saldo
- * only when claimed; until then, while the link is active (not claimed, not expired), they are reserved: the giver
- * can't spend or share them again (see gereserveerd()).
+ * Munten shared through a link ({link_url}/m/{code}, `link_id` → links): `hoeveelheid` munten from `van` to whoever
+ * claims it first (`naar`), within GELDIG_MINUTEN of creating it (the link's `verloopt_op`). Only the hash of the code
+ * is stored: the link exists in plain text only in the message that was sent. The munten leave the giver's
+ * persoonlijke saldo only when claimed (the link's `gebruikt_op`); until then, while the link is active, they are
+ * reserved: the giver can't spend or share them again (see gereserveerd()).
  */
 class MuntOverdracht extends Model
 {
@@ -21,44 +21,26 @@ class MuntOverdracht extends Model
     protected $table = 'munt_overdrachten';
 
     protected $fillable = [
-        'code',
+        'link_id',
         'evenement_id',
         'van_gebruiker_id',
         'naar_gebruiker_id',
         'hoeveelheid',
         'uit_transactie_id',
         'in_transactie_id',
-        'opgehaald_op',
     ];
 
     protected function casts(): array
     {
         return [
-            'hoeveelheid'  => 'integer',
-            'opgehaald_op' => 'datetime',
+            'hoeveelheid' => 'integer',
         ];
     }
 
-    /** Same length as a ticket's deel_code. */
-    public static function nieuweCode(): string
-    {
-        return CodeService::uniekeCode(static::class, 20);
-    }
-
-    public function verlooptOp(): \Illuminate\Support\Carbon
-    {
-        return $this->created_at->copy()->addMinutes(self::GELDIG_MINUTEN);
-    }
-
-    public function isVerlopen(): bool
-    {
-        return now()->greaterThanOrEqualTo($this->verlooptOp());
-    }
-
-    /** Links that can still be claimed: not claimed and less than GELDIG_MINUTEN old. */
+    /** Shares that can still be claimed: their link is not used, not replaced and not expired. */
     public function scopeActief(Builder $query): Builder
     {
-        return $query->whereNull('opgehaald_op')->where('created_at', '>', now()->subMinutes(self::GELDIG_MINUTEN));
+        return $query->whereIn('link_id', Link::select('id')->actief());
     }
 
     /** Munten of this gebruiker's persoonlijke wallet in active links of this evenement: not spendable until claimed or expired. */
@@ -74,9 +56,10 @@ class MuntOverdracht extends Model
     public static function reservering(int $gebruikerId, int $evenementId): ?array
     {
         $actief = static::actief()
+            ->with('link')
             ->where('van_gebruiker_id', $gebruikerId)
             ->where('evenement_id', $evenementId)
-            ->get(['hoeveelheid', 'created_at']);
+            ->get();
 
         if ($actief->isEmpty()) {
             return null;
@@ -84,13 +67,13 @@ class MuntOverdracht extends Model
 
         return [
             'munten' => (int) $actief->sum('hoeveelheid'),
-            'tot'    => $actief->max('created_at')->copy()->addMinutes(self::GELDIG_MINUTEN)->toIso8601String(),
+            'tot'    => $actief->max(fn (MuntOverdracht $overdracht) => $overdracht->link->verloopt_op)->toIso8601String(),
         ];
     }
 
-    public function link(): string
+    public function link(): BelongsTo
     {
-        return rtrim((string) config('lagapay.link_url'), '/') . '/m/' . $this->code;
+        return $this->belongsTo(Link::class, 'link_id');
     }
 
     public function evenement(): BelongsTo

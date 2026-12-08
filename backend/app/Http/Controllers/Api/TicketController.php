@@ -46,10 +46,28 @@ class TicketController extends Controller
         return response()->json($this->ticketService->mijnEvenementTickets($request->user(), $request->attributes->get('evenement')));
     }
 
-    /** Opening a ticket link, before claiming: which ticket, from whom, and whether I can claim it. */
-    public function uitnodiging(Request $request, string $code): JsonResponse
+    /**
+     * A new link that gives one of my tickets of this evenement to a friend: { link }. Only shown now (it goes in the
+     * message); the previous link of that ticket stops working.
+     */
+    public function delen(Request $request, int $id, int $ticket): JsonResponse
     {
-        return $this->beperkt($request, 'ticket', 'gekregen', function () use ($request, $code) {
+        try {
+            $link = $this->overdrachtService->deelLink($request->user(), $request->attributes->get('evenement'), $ticket);
+        } catch (ModelNotFoundException) {
+            return response()->json(['message' => 'Ticket niet gevonden.'], 404);
+        } catch (TicketOverdrachtFout $e) {
+            return response()->json($e->body(), $e->status);
+        }
+
+        return response()->json(['link' => $link]);
+    }
+
+    /** Opening a ticket link ({ code } in the body), before claiming: which ticket, from whom, and whether I can claim it. */
+    public function uitnodiging(Request $request): JsonResponse
+    {
+        return $this->beperkt($request, 'ticket', 'gekregen', function () use ($request) {
+            $code = $this->linkCode($request);
             try {
                 return response()->json($this->overdrachtService->voorbeeld($request->user(), $code));
             } catch (ModelNotFoundException) {
@@ -58,10 +76,11 @@ class TicketController extends Controller
         });
     }
 
-    /** Claiming the ticket of a ticket link (and joining the evenement when allowed). */
-    public function accepteer(Request $request, string $code): JsonResponse
+    /** Claiming the ticket of a ticket link ({ code } in the body), and joining the evenement when allowed. */
+    public function accepteer(Request $request): JsonResponse
     {
-        return $this->beperkt($request, 'ticket', 'gekregen', function () use ($request, $code) {
+        return $this->beperkt($request, 'ticket', 'gekregen', function () use ($request) {
+            $code = $this->linkCode($request);
             try {
                 return response()->json($this->overdrachtService->accepteer($request->user(), $code));
             } catch (ModelNotFoundException) {

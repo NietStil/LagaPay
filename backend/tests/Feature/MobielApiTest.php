@@ -7,6 +7,7 @@ use App\Models\Gebruiker;
 use App\Models\Groep;
 use App\Models\Kaart;
 use App\Models\KaartKoppeling;
+use App\Models\Link;
 use App\Models\Munt;
 use App\Models\Ticket;
 use App\Models\Transactie;
@@ -703,7 +704,7 @@ class MobielApiTest extends TestCase
         $service->voegCapaciteitToe($this->evenement(['heeft_tickets' => true])->id, $weekend->id, 5);
     }
 
-    public function test_elk_ticket_heeft_een_eigen_link_voor_een_vriend(): void
+    public function test_elk_ticket_kan_met_een_eigen_link_naar_een_vriend(): void
     {
         config(['lagapay.test_betalingen' => true]);
         $koper = $this->inloggen(['voornaam' => 'Lisa']);
@@ -712,86 +713,100 @@ class MobielApiTest extends TestCase
         $vip = $this->ticket($evenement, 75, 'VIP', 20);
         $this->postJson($this->url('/evenementen/bekijk'), ['code' => $evenement->code])->assertOk();
 
-        // Every ticket I buy has its own link; nothing to choose when buying.
+        // Nothing to choose when buying, and no links yet: a link is made when I give a ticket away.
         $this->postJson($this->url("/evenementen/{$evenement->id}/tickets/kopen"), ['tickets' => [['id' => $dag->id, 'aantal' => 2], ['id' => $vip->id, 'aantal' => 1]]])
             ->assertOk()
             ->assertJsonPath('deelname.heeft_ticket', true);
-        $links = DB::table('gebruiker_ticket')->orderBy('id')->pluck('deel_code');
-        $this->assertCount(3, $links->filter()->unique());
-        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{20}$/', $links[0]);
-        [$dagLink, , $vipLink] = $links->all();
+        $this->assertSame(0, Link::where('soort', Link::TICKET)->count());
 
         $mijn = $this->getJson($this->url("/evenementen/{$evenement->id}/mijn-tickets"))
             ->assertOk()
             ->assertJsonCount(3, 'tickets')
-            ->assertJsonPath('tickets.0.deel_link', rtrim(config('lagapay.link_url'), '/') . '/t/' . $dagLink)
+            ->assertJsonPath('tickets.0.kan_delen', true)
             ->assertJsonPath('tickets.2.naam', 'VIP')
-            ->assertJsonPath('tickets.2.deel_link', rtrim(config('lagapay.link_url'), '/') . '/t/' . $vipLink)
+            ->assertJsonPath('tickets.2.kan_delen', true)
+            ->assertJsonMissingPath('tickets.0.deel_link')
             ->assertJsonPath('weggegeven', []);
+        [$dagId, , $vipId] = array_column($mijn->json('tickets'), 'id');
         $oudeVipCode = $mijn->json('tickets.2.code');
 
-        $bekijken = fn (string $code) => $this->getJson($this->url("/ticket-uitnodigingen/{$code}"));
-        $ophalen = fn (string $code) => $this->postJson($this->url("/ticket-uitnodigingen/{$code}/accepteren"));
+        // A link is only returned when it's made (for the message); only its hash is stored.
+        $response = $this->postJson($this->url("/evenementen/{$evenement->id}/mijn-tickets/{$vipId}/delen"))->assertOk();
+        $eersteVipLink = basename($response->json('link'));
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{20}$/', $eersteVipLink);
+        $response->assertExactJson(['link' => rtrim(config('lagapay.link_url'), '/') . '/t/' . $eersteVipLink]);
+        $this->assertDatabaseMissing('links', ['code' => $eersteVipLink]);
+        $this->assertDatabaseHas('links', ['soort' => 'ticket', 'code_hash' => hash('sha256', $eersteVipLink), 'code' => null]);
+
+        // A new link replaces the previous one.
+        $vipLink = $this->deelTicket($evenement, $vipId);
+        $dagLink = $this->deelTicket($evenement, $dagId);
+        $this->assertNotSame($eersteVipLink, $vipLink);
+        $this->bekijkTicketLink($eersteVipLink)->assertNotFound();
+
+        // Not my ticket: 404.
+        $this->postJson($this->url("/evenementen/{$evenement->id}/mijn-tickets/999999/delen"))->assertNotFound();
 
         // My own link: nothing to claim. Unknown links are a 404.
-        $bekijken($vipLink)->assertOk()->assertJsonPath('status', 'eigen_link');
-        $ophalen($vipLink)->assertOk()->assertJsonPath('resultaat', 'eigen_link');
-        $bekijken('onbekend')->assertNotFound()->assertExactJson(['message' => 'Deze link werkt niet (meer).']);
-        $ophalen('onbekend')->assertNotFound();
+        $this->bekijkTicketLink($vipLink)->assertOk()->assertJsonPath('status', 'eigen_link');
+        $this->haalTicketOp($vipLink)->assertOk()->assertJsonPath('resultaat', 'eigen_link');
+        $this->bekijkTicketLink('onbekend')->assertNotFound()->assertExactJson(['message' => 'Deze link werkt niet (meer).']);
+        $this->haalTicketOp('onbekend')->assertNotFound();
 
         // Noor opens the VIP link: sees exactly which ticket it is before claiming it.
         $noor = Gebruiker::factory()->create(['voornaam' => 'Noor']);
         Sanctum::actingAs($noor);
-        $bekijken($vipLink)
+        $this->bekijkTicketLink($vipLink)
             ->assertOk()
             ->assertJsonPath('status', 'beschikbaar')
             ->assertJsonPath('ticket', ['naam' => 'VIP', 'munten' => 20])
             ->assertJsonPath('van', 'Lisa')
-            ->assertJsonPath('opgehaald_door', null)
             ->assertJsonPath('evenement.id', $evenement->id);
-        $this->assertSame($koper->id, (int) DB::table('gebruiker_ticket')->where('deel_code', $vipLink)->value('gebruiker_id'));
+        $this->assertSame($koper->id, (int) DB::table('gebruiker_ticket')->where('id', $vipId)->value('gebruiker_id'));
 
-        $ophalen($vipLink)
+        $this->haalTicketOp($vipLink)
             ->assertOk()
             ->assertJsonPath('resultaat', 'gekregen')
             ->assertJsonPath('van', 'Lisa')
             ->assertJsonPath('deelname', ['is_deelnemer' => false, 'heeft_ticket' => true, 'ticket_gescand' => false, 'gestart' => true, 'kan_deelnemen' => false]);
-        // Mine now, with a new QR code (the one Lisa saw stops working) and a new link I can pass it on with.
+        // Mine now, with a new QR code (the one Lisa saw stops working); the link is used up, I can make my own.
         $noorsVip = $this->getJson($this->url("/evenementen/{$evenement->id}/mijn-tickets"))
             ->assertJsonCount(1, 'tickets')
             ->assertJsonPath('tickets.0.naam', 'VIP')
             ->assertJsonPath('tickets.0.gekregen_van', 'Lisa')
+            ->assertJsonPath('tickets.0.kan_delen', true)
             ->json('tickets.0');
         $this->assertNotSame($oudeVipCode, $noorsVip['code']);
-        $this->assertNotNull($noorsVip['deel_link']);
-        $this->assertStringEndsNotWith('/t/' . $vipLink, $noorsVip['deel_link']);
-        $this->assertSame(0, DB::table('gebruiker_ticket')->where('code', $oudeVipCode)->orWhere('deel_code', $vipLink)->count());
+        $this->assertSame(0, DB::table('gebruiker_ticket')->where('code', $oudeVipCode)->count());
+        $this->assertNull(DB::table('gebruiker_ticket')->where('id', $vipId)->value('deel_link_id'));
+        $this->assertNotNull(Link::vind(Link::TICKET, $vipLink)->gebruikt_op);
 
         // The old link stops working; one ticket per friend, so another link of Lisa's doesn't give Noor a second one.
-        $bekijken($vipLink)->assertNotFound();
-        $ophalen($vipLink)->assertNotFound();
-        $bekijken($dagLink)->assertJsonPath('status', 'al_ticket');
-        $ophalen($dagLink)->assertOk()->assertJsonPath('resultaat', 'al_ticket');
+        $this->bekijkTicketLink($vipLink)->assertNotFound();
+        $this->haalTicketOp($vipLink)->assertNotFound();
+        $this->bekijkTicketLink($dagLink)->assertJsonPath('status', 'al_ticket');
+        $this->haalTicketOp($dagLink)->assertOk()->assertJsonPath('resultaat', 'al_ticket');
         $this->assertSame(1, DB::table('gebruiker_ticket')->where('gebruiker_id', $noor->id)->count());
 
         // A friend with a ticket of their own doesn't get one either.
         $tim = Gebruiker::factory()->create(['voornaam' => 'Tim']);
         Sanctum::actingAs($tim);
         $this->koop($tim, $dag);
-        $ophalen($dagLink)->assertOk()->assertJsonPath('resultaat', 'al_ticket');
+        $this->haalTicketOp($dagLink)->assertOk()->assertJsonPath('resultaat', 'al_ticket');
 
         $eva = Gebruiker::factory()->create(['voornaam' => 'Eva']);
         Sanctum::actingAs($eva);
         $this->travel(1)->minutes();
-        $ophalen($dagLink)->assertOk()->assertJsonPath('resultaat', 'gekregen');
+        $this->haalTicketOp($dagLink)->assertOk()->assertJsonPath('resultaat', 'gekregen');
 
-        // Noor passes the VIP on to Bram with her link: Bram sees it comes from Noor.
-        $noorsLink = substr($noorsVip['deel_link'], strrpos($noorsVip['deel_link'], '/') + 1);
+        // Noor passes the VIP on to Bram with her own link: Bram sees it comes from Noor.
+        Sanctum::actingAs($noor);
+        $noorsLink = $this->deelTicket($evenement, $noorsVip['id']);
         $bram = Gebruiker::factory()->create(['voornaam' => 'Bram']);
         Sanctum::actingAs($bram);
-        $bekijken($noorsLink)->assertOk()->assertJsonPath('status', 'beschikbaar')->assertJsonPath('van', 'Noor');
+        $this->bekijkTicketLink($noorsLink)->assertOk()->assertJsonPath('status', 'beschikbaar')->assertJsonPath('van', 'Noor');
         $this->travel(1)->minutes();
-        $ophalen($noorsLink)->assertOk()->assertJsonPath('resultaat', 'gekregen')->assertJsonPath('van', 'Noor');
+        $this->haalTicketOp($noorsLink)->assertOk()->assertJsonPath('resultaat', 'gekregen')->assertJsonPath('van', 'Noor');
         $this->getJson($this->url("/evenementen/{$evenement->id}/mijn-tickets"))
             ->assertJsonPath('tickets.0.naam', 'VIP')
             ->assertJsonPath('tickets.0.gekregen_van', 'Noor');
@@ -829,20 +844,20 @@ class MobielApiTest extends TestCase
         $this->postJson($this->url('/evenementen/bekijk'), ['code' => $evenement->code])->assertOk();
         $this->postJson($this->url("/evenementen/{$evenement->id}/tickets/kopen"), ['tickets' => [['id' => $dag->id, 'aantal' => 2]]])->assertOk();
         $tickets = DB::table('gebruiker_ticket')->where('gebruiker_id', $koper->id)->orderBy('id')->pluck('id');
-        $link = fn (int $ticketId) => DB::table('gebruiker_ticket')->where('id', $ticketId)->value('deel_code');
-        $ophalen = fn (string $code) => $this->postJson($this->url("/ticket-uitnodigingen/{$code}/accepteren"));
+        $links = [$this->deelTicket($evenement, $tickets[0]), $this->deelTicket($evenement, $tickets[1])];
 
-        // A ticket I use myself: no link anymore on my screen, and the link says it was used.
-        $this->devScan($evenement, $tickets[1])->assertOk()->assertJsonPath('tickets.1.deel_link', null);
+        // A ticket I use myself: can't be given away anymore, and its link says it was used.
+        $this->devScan($evenement, $tickets[1])->assertOk()->assertJsonPath('tickets.1.kan_delen', false);
+        $this->postJson($this->url("/evenementen/{$evenement->id}/mijn-tickets/{$tickets[1]}/delen"))->assertStatus(409)->assertJsonPath('reden', 'gebruikt');
         $this->getJson($this->url("/evenementen/{$evenement->id}"))->assertJsonPath('saldo', 10);
         Sanctum::actingAs(Gebruiker::factory()->create());
-        $this->getJson($this->url("/ticket-uitnodigingen/{$link($tickets[1])}"))->assertOk()->assertJsonPath('status', 'gebruikt');
-        $ophalen($link($tickets[1]))->assertStatus(409)->assertJsonPath('reden', 'gebruikt');
+        $this->bekijkTicketLink($links[1])->assertOk()->assertJsonPath('status', 'gebruikt');
+        $this->haalTicketOp($links[1])->assertStatus(409)->assertJsonPath('reden', 'gebruikt');
 
         // A friend claims the other one: holds the ticket, not a deelnemer before the scan (even before the start), no munten.
         $noor = Gebruiker::factory()->create();
         Sanctum::actingAs($noor);
-        $ophalen($link($tickets[0]))
+        $this->haalTicketOp($links[0])
             ->assertOk()
             ->assertJsonPath('resultaat', 'gekregen')
             ->assertJsonPath('deelname', ['is_deelnemer' => false, 'heeft_ticket' => true, 'ticket_gescand' => false, 'gestart' => false, 'kan_deelnemen' => false]);
@@ -850,18 +865,19 @@ class MobielApiTest extends TestCase
         $this->devScan($evenement, $tickets[0])->assertOk()->assertJsonPath('deelname.is_deelnemer', true);
         $this->getJson($this->url("/evenementen/{$evenement->id}"))->assertJsonPath('saldo', 10);
 
-        // Tickets added without a buyer or link (seeders) get a link when their holder opens Mijn tickets; claiming one
-        // records the holder as the buyer.
+        // Tickets added without a buyer or QR code (seeders) get a QR code when their holder opens Mijn tickets and can be
+        // given away like any other; claiming one records the holder as the buyer.
         Sanctum::actingAs($koper);
         $this->koop($koper, $dag);
-        $oud = (int) DB::table('gebruiker_ticket')->where('gebruiker_id', $koper->id)->whereNull('deel_code')->value('id');
-        $this->getJson($this->url("/evenementen/{$evenement->id}/mijn-tickets"))->assertJsonPath('tickets.1.deel_link', fn ($deelLink) => $deelLink !== null);
+        $oud = (int) DB::table('gebruiker_ticket')->where('gebruiker_id', $koper->id)->whereNull('code')->value('id');
+        $this->getJson($this->url("/evenementen/{$evenement->id}/mijn-tickets"))->assertJsonPath('tickets.1.kan_delen', true);
+        $oudeLink = $this->deelTicket($evenement, $oud);
         // Its munten were already paid out to me (tickets from before munten were paid per scan): the friend doesn't get them.
         DB::table('gebruiker_ticket')->where('id', $oud)->update(['munten_uitgekeerd' => true]);
         $eva = Gebruiker::factory()->create();
         Sanctum::actingAs($eva);
-        $this->getJson($this->url("/ticket-uitnodigingen/{$link($oud)}"))->assertJsonPath('ticket.munten', null);
-        $ophalen($link($oud))->assertOk()->assertJsonPath('resultaat', 'gekregen');
+        $this->bekijkTicketLink($oudeLink)->assertJsonPath('ticket.munten', null);
+        $this->haalTicketOp($oudeLink)->assertOk()->assertJsonPath('resultaat', 'gekregen');
         $this->assertSame($koper->id, (int) DB::table('gebruiker_ticket')->where('id', $oud)->value('gekocht_door'));
         $this->devScan($evenement, $oud)->assertOk();
         $this->getJson($this->url("/evenementen/{$evenement->id}"))->assertJsonPath('saldo', 0);
@@ -875,26 +891,28 @@ class MobielApiTest extends TestCase
         $dag = $this->ticket($evenement, 25, 'Dagticket', 10);
         $this->postJson($this->url('/evenementen/bekijk'), ['code' => $evenement->code])->assertOk();
         $this->postJson($this->url("/evenementen/{$evenement->id}/tickets/kopen"), ['tickets' => [['id' => $dag->id, 'aantal' => 2]]])->assertOk();
-        $code = DB::table('gebruiker_ticket')->orderBy('id')->value('deel_code');
+        $ticketId = DB::table('gebruiker_ticket')->orderBy('id')->value('id');
+        $code = $this->deelTicket($evenement, $ticketId);
 
         // Blocked friends don't get one.
         $geblokkeerd = Gebruiker::factory()->create();
         $this->deelnemer($geblokkeerd, $evenement, geblokkeerd: true);
         Sanctum::actingAs($geblokkeerd);
-        $this->getJson($this->url("/ticket-uitnodigingen/{$code}"))->assertOk()->assertJsonPath('status', 'geblokkeerd');
-        $this->postJson($this->url("/ticket-uitnodigingen/{$code}/accepteren"))->assertForbidden()->assertJsonPath('reden', 'geblokkeerd');
+        $this->bekijkTicketLink($code)->assertOk()->assertJsonPath('status', 'geblokkeerd');
+        $this->haalTicketOp($code)->assertForbidden()->assertJsonPath('reden', 'geblokkeerd');
         $this->assertSame(2, DB::table('gebruiker_ticket')->where('gebruiker_id', $koper->id)->count());
 
-        // Gesloten evenement: no more tickets move, and Mijn tickets shows no links.
+        // Gesloten evenement: no more tickets move, and no new links.
         $evenement->update(['open' => false]);
         Sanctum::actingAs(Gebruiker::factory()->create());
-        $this->getJson($this->url("/ticket-uitnodigingen/{$code}"))->assertOk()->assertJsonPath('status', 'gesloten');
-        $this->postJson($this->url("/ticket-uitnodigingen/{$code}/accepteren"))->assertForbidden()->assertJsonPath('reden', 'gesloten');
+        $this->bekijkTicketLink($code)->assertOk()->assertJsonPath('status', 'gesloten');
+        $this->haalTicketOp($code)->assertForbidden()->assertJsonPath('reden', 'gesloten');
         $this->assertSame(2, DB::table('gebruiker_ticket')->where('gebruiker_id', $koper->id)->count());
         Sanctum::actingAs($koper);
         $this->getJson($this->url("/evenementen/{$evenement->id}/mijn-tickets"))
-            ->assertJsonPath('tickets.0.deel_link', null)
-            ->assertJsonPath('tickets.1.deel_link', null);
+            ->assertJsonPath('tickets.0.kan_delen', false)
+            ->assertJsonPath('tickets.1.kan_delen', false);
+        $this->postJson($this->url("/evenementen/{$evenement->id}/mijn-tickets/{$ticketId}/delen"))->assertUnprocessable()->assertJsonPath('reden', 'gesloten');
     }
 
     public function test_ticket_links_na_drie_mislukte_pogingen_even_geblokkeerd(): void
@@ -905,33 +923,36 @@ class MobielApiTest extends TestCase
         $dag = $this->ticket($evenement, 25, 'Dagticket');
         $this->postJson($this->url('/evenementen/bekijk'), ['code' => $evenement->code])->assertOk();
         $this->postJson($this->url("/evenementen/{$evenement->id}/tickets/kopen"), ['tickets' => [['id' => $dag->id, 'aantal' => 1]]])->assertOk();
-        $code = DB::table('gebruiker_ticket')->value('deel_code');
+        $code = $this->deelTicket($evenement, DB::table('gebruiker_ticket')->value('id'));
 
         // "Nothing changed" answers aren't failures.
-        $this->postJson($this->url("/ticket-uitnodigingen/{$code}/accepteren"))->assertOk()->assertJsonPath('resultaat', 'eigen_link');
+        $this->haalTicketOp($code)->assertOk()->assertJsonPath('resultaat', 'eigen_link');
+
+        // Codes go in the body: the old URLs with the code in them are gone.
+        $this->getJson($this->url("/ticket-uitnodigingen/{$code}"))->assertNotFound();
 
         // Three failed attempts, on the preview or the claim: then both answer 429, also for a valid link.
         $raden = Gebruiker::factory()->create();
         Sanctum::actingAs($raden);
-        $this->getJson($this->url('/ticket-uitnodigingen/gok1'))->assertNotFound();
-        $this->postJson($this->url('/ticket-uitnodigingen/gok2/accepteren'))->assertNotFound();
-        $this->postJson($this->url('/ticket-uitnodigingen/gok3/accepteren'))->assertNotFound();
-        $this->postJson($this->url("/ticket-uitnodigingen/{$code}/accepteren"))
+        $this->bekijkTicketLink('gok1')->assertNotFound();
+        $this->haalTicketOp('gok2')->assertNotFound();
+        $this->haalTicketOp('gok3')->assertNotFound();
+        $this->haalTicketOp($code)
             ->assertStatus(429)
             ->assertHeader('Retry-After')
             ->assertExactJson(['message' => 'Te veel mislukte pogingen. Probeer het over 10 minuten opnieuw.']);
-        $this->getJson($this->url("/ticket-uitnodigingen/{$code}"))->assertStatus(429);
+        $this->bekijkTicketLink($code)->assertStatus(429);
         $this->assertSame($koper->id, (int) DB::table('gebruiker_ticket')->value('gebruiker_id'));
 
         // Per gebruiker: someone else can still claim it.
         Sanctum::actingAs(Gebruiker::factory()->create());
-        $this->postJson($this->url("/ticket-uitnodigingen/{$code}/accepteren"))->assertOk()->assertJsonPath('resultaat', 'gekregen');
+        $this->haalTicketOp($code)->assertOk()->assertJsonPath('resultaat', 'gekregen');
 
         // After 10 minutes it works again.
         Sanctum::actingAs($raden);
         $this->travel(10)->minutes();
         $this->travel(1)->seconds();
-        $this->getJson($this->url('/ticket-uitnodigingen/gok4'))->assertNotFound();
+        $this->bekijkTicketLink('gok4')->assertNotFound();
     }
 
     public function test_mijn_tickets_met_qr_en_scannen(): void
@@ -1244,6 +1265,22 @@ class MobielApiTest extends TestCase
     }
 
     // Helpers
+
+    /** Makes a link for one of my tickets (as the logged-in holder) and returns its code. */
+    private function deelTicket(Evenement $evenement, int $ticketId): string
+    {
+        return basename($this->postJson($this->url("/evenementen/{$evenement->id}/mijn-tickets/{$ticketId}/delen"))->assertOk()->json('link'));
+    }
+
+    private function bekijkTicketLink(string $code): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson($this->url('/ticket-uitnodigingen/bekijken'), ['code' => $code]);
+    }
+
+    private function haalTicketOp(string $code): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson($this->url('/ticket-uitnodigingen/accepteren'), ['code' => $code]);
+    }
 
     private function url(string $pad): string
     {

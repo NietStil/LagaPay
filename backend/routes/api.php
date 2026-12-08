@@ -73,6 +73,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/deelnemen', [EvenementController::class, 'deelnemen'])->name('evenementen.deelnemen');
         Route::post('/tickets/kopen', [BetaalController::class, 'ticketsKopen'])->name('evenementen.tickets.kopen');
         Route::get('/mijn-tickets', [TicketController::class, 'mijnTickets'])->name('evenementen.mijn-tickets');
+        Route::post('/mijn-tickets/{ticket}/delen', [TicketController::class, 'delen'])->whereNumber('ticket')->name('evenementen.mijn-tickets.delen');
         // Development only (config lagapay.dev_scan), otherwise 404.
         Route::post('/mijn-tickets/{ticket}/dev-scan', [TicketController::class, 'devScan'])->whereNumber('ticket')->name('evenementen.mijn-tickets.dev-scan');
     });
@@ -97,9 +98,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/tickets', [TicketController::class, 'index'])->name('tickets.index');
     Route::post('/tickets/scan', [TicketController::class, 'scan'])->name('tickets.scan');
-    Route::get('/ticket-uitnodigingen/{code}', [TicketController::class, 'uitnodiging'])->name('ticket-uitnodigingen.show');
-    Route::post('/ticket-uitnodigingen/{code}/accepteren', [TicketController::class, 'accepteer'])->name('ticket-uitnodigingen.accepteren');
-    Route::post('/munt-overdrachten/{code}/ophalen', [MuntOverdrachtController::class, 'ophalen'])->name('munt-overdrachten.ophalen');
+    // Link codes go in the body ({ code }), so they don't end up in access logs.
+    Route::post('/ticket-uitnodigingen/bekijken', [TicketController::class, 'uitnodiging'])->name('ticket-uitnodigingen.bekijken');
+    Route::post('/ticket-uitnodigingen/accepteren', [TicketController::class, 'accepteer'])->name('ticket-uitnodigingen.accepteren');
+    Route::post('/munt-overdrachten/ophalen', [MuntOverdrachtController::class, 'ophalen'])->name('munt-overdrachten.ophalen');
 
     Route::put('/profiel', [ProfielController::class, 'update'])->name('profiel.update');
     Route::put('/profiel/wachtwoord', [ProfielController::class, 'wachtwoord'])->name('profiel.wachtwoord');

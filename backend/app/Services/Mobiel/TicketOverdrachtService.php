@@ -5,6 +5,7 @@ namespace App\Services\Mobiel;
 use App\Models\Evenement;
 use App\Models\Gebruiker;
 use App\Models\GekochtTicket;
+use App\Models\Link;
 use App\Models\TicketOverdracht;
 use App\Services\Mobiel\Exceptions\DeelnameGeweigerd;
 use App\Services\Mobiel\Exceptions\TicketOverdrachtFout;
@@ -12,9 +13,11 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Giving a ticket to a friend. Every ticket has its own link ({link_url}/t/{deel_code}); the holder sends it to one
- * friend, also when they got the ticket from someone else. The friend sees which ticket it is (voorbeeld) and claims
- * exactly that ticket (accepteer), which gives it a new link. They join, and get its munten, when it is scanned.
+ * Giving a ticket to a friend. The holder makes a link for one unused ticket (deelLink(), {link_url}/t/{code}), also
+ * when they got the ticket from someone else, and sends it to one friend. Only the hash of its code is stored, so the
+ * link is only in that message; making a new link replaces the previous one. The friend sees which ticket it is
+ * (voorbeeld) and claims exactly that ticket (accepteer), which uses up the link. They join, and get its munten, when
+ * it is scanned.
  */
 class TicketOverdrachtService {
     public function __construct(
@@ -29,6 +32,38 @@ class TicketOverdrachtService {
      *
      * @throws ModelNotFoundException unknown link (also an old link of a ticket that changed hands)
      */
+    /**
+     * A new link that gives this ticket of mine to a friend. Returns the link: the only time it exists in plain text (it
+     * goes in the message). My previous link for this ticket stops working.
+     *
+     * @throws ModelNotFoundException not my ticket of this evenement
+     * @throws TicketOverdrachtFout 409 used, 422 gesloten
+     */
+    public function deelLink(Gebruiker $ik, Evenement $evenement, int $gekochtId): string {
+        if (! $evenement->open) {
+            throw new TicketOverdrachtFout('Dit evenement is gesloten.', 422, ['reden' => 'gesloten']);
+        }
+
+        return DB::transaction(function () use ($ik, $evenement, $gekochtId) {
+            $gekocht = $this->tickets($evenement)
+                ->where('gebruiker_ticket.gebruiker_id', $ik->id)
+                ->where('gebruiker_ticket.id', $gekochtId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $gekocht->kanDelen()) {
+                throw new TicketOverdrachtFout('Dit ticket is al gebruikt.', 409, ['reden' => 'gebruikt']);
+            }
+
+            Link::whereKey($gekocht->deel_link_id)->whereNull('gebruikt_op')->update(['ingetrokken_op' => now()]);
+
+            [$link, $code] = Link::geheim(Link::TICKET);
+            $gekocht->update(['deel_link_id' => $link->id]);
+
+            return Link::url(Link::TICKET, $code);
+        });
+    }
+
     public function voorbeeld(Gebruiker $ik, string $deelCode): array {
         $gekocht = $this->opLink($deelCode);
 
@@ -61,12 +96,14 @@ class TicketOverdrachtService {
         $evenement = $gekocht->ticket->evenement;
         $gever = $gekocht->gebruiker;
 
-        $resultaat = DB::transaction(function () use ($ik, $gekocht, $deelCode) {
+        $linkId = $gekocht->deel_link_id;
+
+        $resultaat = DB::transaction(function () use ($ik, $gekocht, $linkId) {
             // Locked and read again, so two friends opening the link at once can't both get it: the first claim
-            // changes the link.
+            // uses up the link.
             $vergrendeld = GekochtTicket::with(['ticket.evenement'])->lockForUpdate()->findOrFail($gekocht->id);
 
-            if ($vergrendeld->deel_code !== $deelCode) {
+            if ((int) $vergrendeld->deel_link_id !== (int) $linkId) {
                 return 'opgehaald';
             }
 
@@ -88,8 +125,10 @@ class TicketOverdrachtService {
                 'gebruiker_id' => $ik->id,
                 'gekocht_door' => $vergrendeld->koperId(),
                 'code'         => GekochtTicket::nieuweCode(),
-                'deel_code'    => GekochtTicket::nieuweDeelCode(),
+                // The new holder makes their own link to pass it on.
+                'deel_link_id' => null,
             ]);
+            Link::whereKey($linkId)->update(['gebruikt_op' => now()]);
 
             return 'gekregen';
         });
@@ -154,9 +193,19 @@ class TicketOverdrachtService {
         return $heeftTicket ? 'al_ticket' : 'beschikbaar';
     }
 
-    /** @throws ModelNotFoundException */
+    /**
+     * The ticket of an active ticket link (found by the hash of its code).
+     *
+     * @throws ModelNotFoundException unknown, used or replaced link
+     */
     protected function opLink(string $deelCode): GekochtTicket {
-        return GekochtTicket::with(['ticket.evenement', 'gebruiker'])->where('deel_code', $deelCode)->firstOrFail();
+        $link = Link::vind(Link::TICKET, $deelCode);
+
+        if (! $link || ! $link->isActief()) {
+            throw (new ModelNotFoundException())->setModel(GekochtTicket::class);
+        }
+
+        return GekochtTicket::with(['ticket.evenement', 'gebruiker'])->where('deel_link_id', $link->id)->firstOrFail();
     }
 
     /** Tickets of this evenement (gebruiker_ticket rows), to be filtered further. */

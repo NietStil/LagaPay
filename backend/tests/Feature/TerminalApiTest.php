@@ -6,6 +6,7 @@ use App\Models\Evenement;
 use App\Models\Gebruiker;
 use App\Models\Groep;
 use App\Models\Kaart;
+use App\Models\Link;
 use App\Models\KaartKoppeling;
 use App\Models\Munt;
 use App\Models\MuntOverdracht;
@@ -173,7 +174,8 @@ class TerminalApiTest extends TestCase
         Kaart::factory()->tijdelijkVoor($evenement)->create(['gebruiker_id' => $klant->id, 'uid' => 'AA11']);
         Munt::factory()->create(['gebruiker_id' => $klant->id, 'evenement_id' => $evenement->id, 'groep_id' => null, 'hoeveelheid' => 10]);
         // 7 of the 10 munten are in an active munten link (shared, not claimed yet).
-        MuntOverdracht::create(['code' => MuntOverdracht::nieuweCode(), 'evenement_id' => $evenement->id, 'van_gebruiker_id' => $klant->id, 'hoeveelheid' => 7]);
+        [$link] = Link::geheim(Link::MUNTEN, 20, MuntOverdracht::GELDIG_MINUTEN);
+        MuntOverdracht::create(['link_id' => $link->id, 'evenement_id' => $evenement->id, 'van_gebruiker_id' => $klant->id, 'hoeveelheid' => 7]);
 
         $url = $this->url("/terminals/{$evenement->id}/afrekenen");
         $bestel = fn (int $aantal) => $this->postJson($url, ['kaart_uid' => 'AA11', 'producten' => [['id' => $pils->id, 'aantal' => $aantal]]]);

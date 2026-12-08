@@ -38,10 +38,11 @@ class MuntOverdrachtController extends Controller
         }
     }
 
-    /** Claiming the munten of a munten link, as a deelnemer of its evenement. */
-    public function ophalen(Request $request, string $code): JsonResponse
+    /** Claiming the munten of a munten link ({ code } in the body), as a deelnemer of its evenement. */
+    public function ophalen(Request $request): JsonResponse
     {
-        return $this->beperkt($request, 'munt', 'ontvangen', function () use ($request, $code) {
+        return $this->beperkt($request, 'munt', 'ontvangen', function () use ($request) {
+            $code = $this->linkCode($request);
             try {
                 return response()->json($this->overdrachtService->accepteer($request->user(), $code));
             } catch (ModelNotFoundException) {

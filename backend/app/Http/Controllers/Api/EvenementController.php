@@ -72,7 +72,7 @@ class EvenementController extends Controller
             'code' => ['required', 'string', 'size:15'],
         ]);
 
-        $evenement = Evenement::where('code', $validated['code'])->first();
+        $evenement = Evenement::metCode($validated['code'])->first();
 
         if (! $evenement) {
             return response()->json(['message' => 'Evenement niet gevonden.'], 404);

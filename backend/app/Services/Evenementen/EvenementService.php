@@ -3,10 +3,10 @@
 namespace App\Services\Evenementen;
 
 use App\Models\Evenement;
+use App\Models\Link;
 use App\Models\Munt;
 use App\Models\Product;
 use App\Models\Transactie;
-use App\Services\CodeService;
 use Illuminate\Support\Facades\DB;
 
 class EvenementService {
@@ -38,9 +38,7 @@ class EvenementService {
             'munten_terugstorten' => $data['munten_terugstorten'],
             'heeft_tickets'       => $data['heeft_tickets'],
             'munt_prijs'          => $data['munt_prijs'],
-            // 15 characters; terminal_code is the code for bar terminals.
-            'code'                => CodeService::uniekeCode(Evenement::class, 15),
-            'terminal_code'       => CodeService::uniekeCode(Evenement::class, 15, 'terminal_code'),
+            // The join link and the terminal code (links) are made by Evenement's creating hook.
         ]);
     }
 
@@ -51,6 +49,14 @@ class EvenementService {
         DB::transaction(function () use ($evenement) {
             $groepIds = $evenement->groepen()->pluck('id');
             $ticketIds = $evenement->tickets()->pluck('id');
+
+            // Its links go too: the bulk deletes below don't run the models' deleted hooks.
+            $linkIds = collect([$evenement->link_id, $evenement->terminal_link_id])
+                ->merge($evenement->groepen()->pluck('link_id'))
+                ->merge(DB::table('gebruiker_ticket')->whereIn('ticket_id', $ticketIds)->pluck('deel_link_id'))
+                ->merge(DB::table('munt_overdrachten')->where('evenement_id', $evenement->id)->pluck('link_id'))
+                ->filter()
+                ->all();
 
             // Rows of other evenementen may still reference this evenement's groepen or transacties.
             Munt::whereIn('groep_id', $groepIds)->where('evenement_id', '!=', $evenement->id)->update(['groep_id' => null]);
@@ -75,12 +81,14 @@ class EvenementService {
             // Kaarten belong to a gebruiker and stay; their kaart_koppelingen go with the evenement (cascade).
 
             $evenement->deelnemers()->detach();
+            DB::table('munt_overdrachten')->where('evenement_id', $evenement->id)->delete();
             $evenement->delete();
+            Link::whereIn('id', $linkIds)->delete();
         });
     }
 
     public function joinByCode(string $code, int $gebruikerId): Evenement {
-        $evenement = Evenement::where('code', $code)->firstOrFail();
+        $evenement = Evenement::metCode($code)->firstOrFail();
 
         if (! $evenement->open) {
             throw new \DomainException('Dit evenement is gesloten.');

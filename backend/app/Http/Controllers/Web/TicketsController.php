@@ -34,7 +34,7 @@ class TicketsController extends Controller
     /** The shared evenement link: tries to open the app, otherwise on to buying tickets here. */
     public function link(string $code)
     {
-        $evenement = Evenement::where('code', $code)->firstOrFail();
+        $evenement = Evenement::metCode($code)->firstOrFail();
 
         return Inertia::render('Web/EvenementLink', [
             'evenement'      => $this->weergave->evenementBasis($evenement),
@@ -56,13 +56,13 @@ class TicketsController extends Controller
             abort(404);
         } catch (DeelnameGeweigerd $e) {
             return Inertia::render('Web/Tickets', [
-                'evenement' => $this->weergave->evenementBasis(Evenement::where('code', $code)->firstOrFail()),
+                'evenement' => $this->weergave->evenementBasis(Evenement::metCode($code)->firstOrFail()),
                 'geweigerd' => $e->getMessage(),
                 'appLink'   => $appLink,
             ])->toResponse($request)->setStatusCode(403);
         }
 
-        $evenement = Evenement::where('code', $code)->firstOrFail();
+        $evenement = Evenement::metCode($code)->firstOrFail();
 
         try {
             $tekoop = $this->ticketOverzicht->evenementTickets($gebruiker, $evenement);
@@ -108,7 +108,7 @@ class TicketsController extends Controller
             array_map(fn (array $kaart) => $kaart['evenement']['id'], $overzicht['gekocht']),
             array_column($overzicht['recent_bekeken'], 'id'),
         );
-        $codes = Evenement::whereIn('id', $ids)->pluck('code', 'id');
+        $codes = Evenement::whereIn('id', $ids)->get()->pluck('code', 'id');
 
         return Inertia::render('Web/MijnTickets', [
             // Evenementen with tickets open my tickets, the ones I only looked at open buying.
@@ -148,7 +148,7 @@ class TicketsController extends Controller
      */
     protected function zichtbaarEvenement(Request $request, string $code): Evenement
     {
-        $evenementId = Evenement::where('code', $code)->value('id');
+        $evenementId = Evenement::metCode($code)->value('id');
         $evenement = $evenementId ? $this->toegang->zichtbaarEvenement($request->user(), $evenementId) : null;
 
         if (! $evenement) {

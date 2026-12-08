@@ -212,16 +212,17 @@ class WebTicketsTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Web/EvenementMijnTickets')
                 ->where('gekocht', 3)
-                // My tickets with QR codes, each with its own link for a friend, like in the app.
+                // My tickets with QR codes; the link to give one to a friend is made in the app (never stored or shown here).
                 ->has('tickets', 3)
                 ->where('tickets.0.qr', fn ($qr) => str_ends_with($qr, DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->orderBy('id')->value('code')))
-                ->where('tickets.0.deel_link', fn ($link) => str_ends_with($link, '/t/' . DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->orderBy('id')->value('deel_code')))
+                ->where('tickets.0.kan_delen', true)
+                ->missing('tickets.0.deel_link')
                 ->where('weggegeven', [])
                 ->where('deelname.heeft_ticket', true)
                 ->where('ticketsUrl', route('web.tickets', 'WEB-KOPEN-00001')));
 
         $this->assertSame(3, DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->count());
-        $this->assertSame(3, DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->whereNotNull('deel_code')->count());
+        $this->assertSame(0, DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->whereNotNull('deel_link_id')->count());
 
         // The "just bought" message is only shown once.
         $this->get($this->url('/e/WEB-KOPEN-00001/mijn-tickets'))->assertInertia(fn (Assert $page) => $page->where('gekocht', null));

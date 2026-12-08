@@ -10,13 +10,16 @@ class CodeService
     /**
      * A nanoid of $lengte characters ([A-Za-z0-9_-]) that no row of $model has in $kolom yet.
      *
+     * $opslag: how the code is stored in $kolom when not as it is (e.g. Link::hash for links kept only as a hash).
+     *
      * @param  class-string<Model>  $model
+     * @param  (callable(string): string)|null  $opslag
      */
-    public static function uniekeCode(string $model, int $lengte, string $kolom = 'code'): string
+    public static function uniekeCode(string $model, int $lengte, string $kolom = 'code', ?callable $opslag = null): string
     {
         do {
             $code = (new Client())->generateId($lengte);
-        } while ($model::where($kolom, $code)->exists());
+        } while ($model::where($kolom, $opslag ? $opslag($code) : $code)->exists());
 
         return $code;
     }

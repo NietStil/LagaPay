@@ -1,15 +1,16 @@
 // Mijn tickets: my bought tickets of one evenement as QR codes, one per page; swipe through them.
 // A ticket that was scanned at the entrance turns grey with a "Gebruikt" tag. While the screen is open it refetches
 // every few seconds, so that happens right after the scan.
-// Every unused ticket has its own link (on its card) to give it to one friend, who claims exactly that ticket; also
-// a ticket I got from someone else can be passed on. Below the tickets: which ticket I gave to whom.
+// Every unused ticket can be given to one friend with "Geef aan een vriend" on its card: that makes a link for exactly
+// that ticket and shares it (the link is only in the message, it can't be shown again); also a ticket I got from
+// someone else can be passed on. Below the tickets: which ticket I gave to whom.
 // The scan makes the holder a deelnemer. In development builds "Scan (dev)" scans a ticket without a scanner.
 
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 
-import { Uitnodigingslink } from '@/components/evenement/uitnodigingslink';
+import { TicketDelenKnop } from '@/components/evenement/ticket-delen';
 import {
   Button,
   Card,
@@ -218,6 +219,7 @@ interface TicketKaartProps {
 
 /** Ticket naam + status, the QR code (greyed out with a "Gebruikt" tag once scanned) and the code in text. */
 function TicketKaart({ ticket, nummer, totaal, evenementNaam, verlopen, breedte, onDevScan, bezig = false }: TicketKaartProps) {
+  const { id: evenementId } = useLocalSearchParams<{ id: string }>();
   // Card padding (20 × 2) and the white quiet zone around the code (12 × 2).
   const qrGrootte = Math.min(MAX_QR, breedte - 64);
   const regel = [`Ticket ${nummer} van ${totaal}`, ticket.munten ? `Incl. ${formatMunten(ticket.munten)}` : null]
@@ -265,21 +267,14 @@ function TicketKaart({ ticket, nummer, totaal, evenementNaam, verlopen, breedte,
             ? `Gescand op ${formatDatum(ticket.gebruikt_op)} om ${formatTijd(ticket.gebruikt_op)}.`
             : 'Dit ticket is gescand.'
           : ticket.gekregen_van
-            ? `Gekregen van ${ticket.gekregen_van}. Laat deze QR-code scannen bij de ingang${ticket.deel_link ? ', of geef hem door met de link hieronder.' : '.'}`
-            : ticket.deel_link
-              ? 'Laat deze QR-code scannen bij de ingang, of geef het ticket aan een vriend met de link hieronder.'
+            ? `Gekregen van ${ticket.gekregen_van}. Laat deze QR-code scannen bij de ingang${ticket.kan_delen ? ', of geef hem door aan een vriend.' : '.'}`
+            : ticket.kan_delen
+              ? 'Laat deze QR-code scannen bij de ingang, of geef het ticket aan een vriend.'
               : 'Laat deze QR-code scannen bij de ingang.'}
       </Text>
 
-      {ticket.deel_link ? (
-        <View className="w-full">
-          <Uitnodigingslink
-            link={ticket.deel_link}
-            label="Geef aan een vriend"
-            titel={`${ticket.naam} voor ${evenementNaam}`}
-            omschrijving="Laat je vriend deze QR-code scannen in de LagaPay app. Hij of zij krijgt dit ticket."
-          />
-        </View>
+      {ticket.kan_delen ? (
+        <TicketDelenKnop evenementId={evenementId} ticketId={ticket.id} ticketNaam={ticket.naam} evenementNaam={evenementNaam} />
       ) : null}
 
       {onDevScan ? (
