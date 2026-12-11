@@ -270,6 +270,16 @@ class TerminalApiTest extends TestCase
         $this->assertDatabaseHas('kaart_koppelingen', ['kaart_id' => $permanent->id, 'evenement_id' => $ander->id, 'actief' => true]);
     }
 
+    public function test_omgeving_zegt_of_de_dev_knoppen_werken(): void
+    {
+        // Public: the app asks before login too.
+        config(['lagapay.is_local' => true]);
+        $this->getJson($this->url('/omgeving'))->assertOk()->assertExactJson(['is_local' => true]);
+
+        config(['lagapay.is_local' => false]);
+        $this->getJson($this->url('/omgeving'))->assertOk()->assertExactJson(['is_local' => false]);
+    }
+
     public function test_dev_afrekenen_schrijft_af_van_het_ingelogde_account(): void
     {
         $ik = $this->inloggen();
@@ -278,9 +288,9 @@ class TerminalApiTest extends TestCase
         $url = $this->url("/terminals/{$evenement->id}/dev-afrekenen");
         $bestelling = ['producten' => [['id' => $pils->id, 'aantal' => 2]]];
 
-        config(['lagapay.dev_scan' => false]);
+        config(['lagapay.is_local' => false]);
         $this->postJson($url, $bestelling)->assertNotFound();
-        config(['lagapay.dev_scan' => true]);
+        config(['lagapay.is_local' => true]);
 
         // Not a deelnemer: nothing is booked, even though other deelnemers have a linked kaart.
         $klant = Gebruiker::factory()->create();
@@ -324,7 +334,7 @@ class TerminalApiTest extends TestCase
         $ik = $this->inloggen();
         $evenement = $this->evenement();
         $this->deelnemer($ik, $evenement);
-        config(['lagapay.test_betalingen' => true]);
+        config(['lagapay.is_local' => true]);
 
         $this->postJson($this->url("/evenementen/{$evenement->id}/opwaarderen"), ['munten' => 5, 'voor' => 'persoonlijk'])->assertOk();
 

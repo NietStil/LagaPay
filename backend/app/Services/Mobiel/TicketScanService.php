@@ -53,7 +53,7 @@ class TicketScanService {
     }
 
     /**
-     * Development only (config lagapay.dev_scan): scans one of my own tickets as if at the entrance.
+     * Development only (config lagapay.is_local): scans one of my own tickets as if at the entrance.
      *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException not my ticket of this evenement
      * @throws TicketScanFout 409 already used

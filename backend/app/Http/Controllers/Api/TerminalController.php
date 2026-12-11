@@ -66,12 +66,12 @@ class TerminalController extends Controller
     }
 
     /**
-     * Development only (config lagapay.dev_scan, otherwise 404): { producten } → like afrekenen, paid by the
+     * Development only (config lagapay.is_local, otherwise 404): { producten } → like afrekenen, paid by the
      * logged-in account (from its betaalbron); the saldo isn't checked (see TerminalService::devAfrekenen).
      */
     public function devAfrekenen(Request $request): JsonResponse
     {
-        if (! config('lagapay.dev_scan')) {
+        if (! config('lagapay.is_local')) {
             return response()->json(['message' => 'Niet gevonden.'], 404);
         }
 

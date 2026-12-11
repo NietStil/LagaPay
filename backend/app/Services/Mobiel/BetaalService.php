@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Opwaarderen and tickets kopen WITHOUT a real payment (test betalingen), until Mollie is built: everything is
- * booked straight away. Only works while config('lagapay.test_betalingen') is on.
+ * booked straight away. Only works while config('lagapay.is_local') is on.
  */
 class BetaalService {
     public function __construct(
@@ -124,7 +124,7 @@ class BetaalService {
     }
 
     protected function testBetalingenAan(): void {
-        if (! config('lagapay.test_betalingen')) {
+        if (! config('lagapay.is_local')) {
             throw new \DomainException('Betalen is nog niet beschikbaar.');
         }
     }

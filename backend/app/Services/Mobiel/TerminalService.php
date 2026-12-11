@@ -147,7 +147,7 @@ class TerminalService {
     }
 
     /**
-     * Development only (config lagapay.dev_scan): books the sale as if the logged-in account scanned its own kaart,
+     * Development only (config lagapay.is_local): books the sale as if the logged-in account scanned its own kaart,
      * without looking at the saldo (it may go below 0). It pays from its betaalbron, like a real scan: the groep's
      * wallet when Groep is selected, otherwise the persoonlijk wallet. Nothing is booked when the account isn't a
      * (non-blocked) deelnemer of this evenement.

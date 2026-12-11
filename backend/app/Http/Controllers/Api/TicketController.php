@@ -93,10 +93,10 @@ class TicketController extends Controller
         });
     }
 
-    /** Development only (config lagapay.dev_scan): scans one of my own tickets. Answers like mijn-tickets. */
+    /** Development only (config lagapay.is_local): scans one of my own tickets. Answers like mijn-tickets. */
     public function devScan(Request $request, int $id, int $ticket): JsonResponse
     {
-        if (! config('lagapay.dev_scan')) {
+        if (! config('lagapay.is_local')) {
             return response()->json(['message' => 'Niet gevonden.'], 404);
         }
 

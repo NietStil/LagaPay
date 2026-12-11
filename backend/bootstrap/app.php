@@ -14,12 +14,12 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function () {
             // Register the API Subdomain
             Route::middleware('api')
-                ->domain('api.' . parse_url(env('APP_URL', 'localhost'), PHP_URL_HOST))
+                ->domain('api.' . parse_url(config('app.url'), PHP_URL_HOST))
                 ->group(__DIR__.'/../routes/api.php');
 
             // Register the Organisator Subdomain (dashboard)
             Route::middleware('web')
-                ->domain('organisator.' . parse_url(env('APP_URL', 'localhost'), PHP_URL_HOST))
+                ->domain('organisator.' . parse_url(config('app.url'), PHP_URL_HOST))
                 ->group(__DIR__.'/../routes/organisator.php');
         },
     )
@@ -35,7 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson() || $request->getHost() === 'api.' . parse_url(env('APP_URL', 'localhost'), PHP_URL_HOST),
+            fn (Request $request) => $request->is('api/*') || $request->expectsJson() || $request->getHost() === 'api.' . parse_url(config('app.url'), PHP_URL_HOST),
         );
 
         $exceptions->dontFlash([

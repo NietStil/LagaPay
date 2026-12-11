@@ -1,7 +1,7 @@
 // Bar terminal — Afrekenen: the same scan screen as Kaart koppelen (pulsing rings), with the bestelling and total.
 // The munten are taken from the wallet of the scanned kaart (its slot in this evenement: persoonlijk or groep).
 // Reading NFC isn't built yet. Development builds get "Scan polsband (dev)", which books the sale on the logged-in
-// account (its selected Persoonlijk or Groep wallet), without checking the saldo (backend lagapay.dev_scan); it
+// account (its selected Persoonlijk or Groep wallet), without checking the saldo (backend lagapay.is_local); it
 // books nothing when that account isn't a deelnemer of this evenement.
 // After paying the rings turn into a green circle with a check ("Betaald"). Tapping it, or waiting BETAALD_MS,
 // returns to the producten.
@@ -24,6 +24,7 @@ import {
 } from '@/components/lagapay';
 import { AantalLabel } from '@/components/terminal/aantal-label';
 import { useWinkelwagen, type Bestelregel, useTerminalId } from '@/components/terminal/winkelwagen';
+import { useDevModus } from '@/hooks/use-dev-modus';
 import { devAfrekenen, foutmelding } from '@/lib/api/lagapay';
 import type { AfrekenResultaat } from '@/lib/api/types';
 
@@ -35,6 +36,7 @@ export default function AfrekenenScreen() {
   const id = useTerminalId();
   const terug = `/terminal/${id}` as const;
   const { regels, totaal, leeg } = useWinkelwagen();
+  const devModus = useDevModus();
 
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
@@ -107,7 +109,7 @@ export default function AfrekenenScreen() {
 
       {fout ? <ErrorBanner message={fout} /> : null}
 
-      {__DEV__ ? (
+      {devModus ? (
         <Button
           title="Scan polsband (dev)"
           variant="secondary"

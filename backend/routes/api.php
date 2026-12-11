@@ -74,7 +74,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/tickets/kopen', [BetaalController::class, 'ticketsKopen'])->name('evenementen.tickets.kopen');
         Route::get('/mijn-tickets', [TicketController::class, 'mijnTickets'])->name('evenementen.mijn-tickets');
         Route::post('/mijn-tickets/{ticket}/delen', [TicketController::class, 'delen'])->whereNumber('ticket')->name('evenementen.mijn-tickets.delen');
-        // Development only (config lagapay.dev_scan), otherwise 404.
+        // Development only (config lagapay.is_local), otherwise 404.
         Route::post('/mijn-tickets/{ticket}/dev-scan', [TicketController::class, 'devScan'])->whereNumber('ticket')->name('evenementen.mijn-tickets.dev-scan');
     });
 
@@ -86,7 +86,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/', [TerminalController::class, 'show'])->name('terminals.show');
         Route::post('/verlaten', [TerminalController::class, 'verlaten'])->name('terminals.verlaten');
         Route::post('/afrekenen', [TerminalController::class, 'afrekenen'])->name('terminals.afrekenen');
-        // Development only (config lagapay.dev_scan), otherwise 404.
+        // Development only (config lagapay.is_local), otherwise 404.
         Route::post('/dev-afrekenen', [TerminalController::class, 'devAfrekenen'])->name('terminals.dev-afrekenen');
         Route::get('/transacties', [TerminalController::class, 'transacties'])->name('terminals.transacties');
         Route::post('/tickets/scan', [TerminalController::class, 'scan'])->name('terminals.tickets.scan');
@@ -106,6 +106,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/profiel', [ProfielController::class, 'update'])->name('profiel.update');
     Route::put('/profiel/wachtwoord', [ProfielController::class, 'wachtwoord'])->name('profiel.wachtwoord');
 });
+
+// Which environment the backend runs in. Dev builds of the app only show the dev buttons (Scan (dev), Scan polsband
+// (dev)) when is_local is on, since only then does the backend accept them (config lagapay.is_local).
+Route::get('/omgeving', fn () => response()->json(['is_local' => (bool) config('lagapay.is_local')]))->name('omgeving');
 
 Route::get('/ping', function () {
     return response()->json(['message' => 'pong from API subdomain!']);

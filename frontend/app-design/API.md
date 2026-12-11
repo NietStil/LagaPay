@@ -6,7 +6,7 @@ TypeScript mirrors of these shapes live in `src/lib/api/types.ts`; the fetch fun
 
 Out of scope for now: **Mollie** and **NFC** (betalen, kaart scannen).
 Until Mollie exists, opwaarderen and tickets kopen are **test betalingen**: booked straight away without a payment, only while
-`config('lagapay.test_betalingen')` is on (env `LAGAPAY_TEST_BETALINGEN`, default on for `APP_ENV=local` only; off → 403
+`config('lagapay.is_local')` is on (only for `APP_ENV=local`; off → 403
 "Betalen is nog niet beschikbaar."). Terugstorten and the bankkaart still show a "nog niet beschikbaar" message in the app.
 
 ## Conventions
@@ -335,11 +335,15 @@ GescandTicket = {
 409 already used. 422 and 409 also return `ticket`, so the scanner can show which ticket it was.
 
 `POST /evenementen/{id}/mijn-tickets/{ticket}/dev-scan` → same shape as `GET /evenementen/{id}/mijn-tickets`
-Development only (`config('lagapay.dev_scan')`, env `LAGAPAY_DEV_SCAN`, on by default for `APP_ENV=local`; otherwise 404). Scans one of
+Development only (`config('lagapay.is_local')`, on only for `APP_ENV=local`; otherwise 404). Scans one of
 my own tickets of this evenement as if at the entrance (same effect as `POST /tickets/scan`). 404 not my ticket; 409 already used.
-The app shows it as "Scan (dev)" on Mijn tickets in development builds (`__DEV__`).
+The app shows it as "Scan (dev)" on Mijn tickets in development builds when `GET /omgeving` says `is_local`.
 
 ### Profiel
+
+`GET /omgeving` → `{ is_local: boolean }` *(no auth needed)*
+Whether the backend runs with `APP_ENV=local` (`config('lagapay.is_local')`), i.e. whether the dev endpoints (dev-scan, dev-afrekenen)
+and test betalingen work. Development builds of the app ask it once per start (`hooks/use-dev-modus.ts`) and only then show the dev buttons.
 
 `GET /user` *(already exists)* → `User` + `heeft_wachtwoord: boolean` (false for Google-only accounts; only on this endpoint, not in the `user` of login/register/profiel responses)
 

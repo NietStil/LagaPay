@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\SocialiteController;
 use App\Http\Controllers\Auth\WachtwoordController;
 use App\Http\Controllers\Web\AccountController;
+use App\Http\Controllers\Web\AppLinksController;
 use App\Http\Controllers\Web\TicketsController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -18,6 +19,10 @@ use Inertia\Inertia;
 
 Route::domain(parse_url(config('app.url'), PHP_URL_HOST))->group(function () {
     Route::get('/', fn () => Inertia::render('Landing'))->name('landing');
+
+    // Universal Links (iOS) / App Links (Android): proves to the phone that lagapay.nl/e/... etc. may open the app.
+    Route::get('/.well-known/apple-app-site-association', [AppLinksController::class, 'apple'])->name('applinks.apple');
+    Route::get('/.well-known/assetlinks.json', [AppLinksController::class, 'android'])->name('applinks.android');
 
     // The redirect URI registered with Google for every flow: handles the website's own login and forwards
     // the app's and the dashboard's to their subdomain.
