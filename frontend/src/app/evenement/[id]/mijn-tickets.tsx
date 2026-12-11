@@ -27,6 +27,7 @@ import {
   kleuren,
 } from '@/components/lagapay';
 import { useApiData } from '@/hooks/use-api-data';
+import { useDevModus } from '@/hooks/use-dev-modus';
 import { devScanTicket, foutmelding, getMijnEvenementTickets } from '@/lib/api/lagapay';
 import type { TicketQr, TicketWeggegeven } from '@/lib/api/types';
 import { formatDatum, formatMunten, formatTijd } from '@/lib/format';
@@ -41,6 +42,7 @@ export default function MijnTicketsScreen() {
   const isFocused = useIsFocused();
   const [bezigId, setBezigId] = useState<number | null>(null);
   const [fout, setFout] = useState<string | null>(null);
+  const devModus = useDevModus();
 
   // Poll while visible. The ref always holds the latest reload (useApiData returns new functions every render).
   const herlaadRef = useRef(reload);
@@ -74,7 +76,7 @@ export default function MijnTicketsScreen() {
 
   const { evenement, tickets, weggegeven, deelname } = data;
 
-  // Development only: scans the ticket as if at the entrance (backend lagapay.dev_scan).
+  // Development only: scans the ticket as if at the entrance (backend lagapay.is_local).
   const devScan = async (ticket: TicketQr) => {
     setBezigId(ticket.id);
     setFout(null);
@@ -128,7 +130,7 @@ export default function MijnTicketsScreen() {
           evenementNaam={evenement.naam}
           verlopen={!evenement.open}
           bezigId={bezigId}
-          onDevScan={__DEV__ ? (ticket) => void devScan(ticket) : undefined}
+          onDevScan={devModus ? (ticket) => void devScan(ticket) : undefined}
         />
       ) : (
         <EmptyState

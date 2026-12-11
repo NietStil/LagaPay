@@ -165,7 +165,7 @@ export async function haalMuntenOp(code: string): Promise<MuntenLinkResultaat> {
 }
 
 /** My bought tickets of this evenement, each with its QR code. */
-/** Development only (backend lagapay.dev_scan): scans one of my tickets as if at the entrance. */
+/** Development only (backend lagapay.is_local): scans one of my tickets as if at the entrance. */
 export async function devScanTicket(evenementId: number | string, ticketId: number): Promise<EvenementMijnTickets> {
   const res = await apiClient.post(`/evenementen/${evenementId}/mijn-tickets/${ticketId}/dev-scan`);
   return res.data;
@@ -226,7 +226,7 @@ export async function afrekenen(
 }
 
 /**
- * Development only (backend lagapay.dev_scan): afrekenen as if my own kaart was scanned, from my selected
+ * Development only (backend lagapay.is_local): afrekenen as if my own kaart was scanned, from my selected
  * Persoonlijk or Groep wallet. The saldo isn't checked; nothing is booked (403) when I'm not a deelnemer.
  */
 export async function devAfrekenen(

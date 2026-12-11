@@ -27,32 +27,48 @@ return [
 
     'app_scheme' => env('LAGAPAY_APP_SCHEME', 'lagapay'),
 
-    'android_package' => env('LAGAPAY_ANDROID_PACKAGE', 'com.anonymous.lagapay'),
+    'android_package' => env('LAGAPAY_ANDROID_PACKAGE', 'nl.lagapay.app'),
 
     /*
     |--------------------------------------------------------------------------
-    | Test betalingen
+    | Universal Links (iOS) and App Links (Android)
     |--------------------------------------------------------------------------
     |
-    | Until Mollie is built, opwaarderen and tickets kopen are booked straight
-    | away without a payment. On by default only for APP_ENV=local, so a
-    | production deploy can't hand out free munten or tickets by accident.
+    | With these, https://lagapay.nl/e/{code} (and /g/, /t/, /m/, /k/) opens the
+    | app straight away when it's installed, otherwise the website. The phone
+    | checks that this domain trusts the app by downloading
+    | /.well-known/apple-app-site-association and /.well-known/assetlinks.json
+    | (Web\AppLinksController). Each file is only served (else 404) once its
+    | values are set; they must match frontend/app.json.
+    |
+    | apple_team_id: Apple Developer Team ID (developer.apple.com > Membership).
+    | android_sha256: SHA-256 fingerprints of the app's signing key(s),
+    | comma-separated ("eas credentials -p android", or Play Console > App
+    | signing). Add the Play App Signing key and your upload/debug key.
     |
     */
 
-    'test_betalingen' => (bool) env('LAGAPAY_TEST_BETALINGEN', env('APP_ENV') === 'local'),
+    'ios_bundle_id' => env('LAGAPAY_IOS_BUNDLE_ID', 'nl.lagapay.app'),
+
+    'apple_team_id' => env('LAGAPAY_APPLE_TEAM_ID'),
+
+    'android_sha256' => array_values(array_filter(array_map('trim', explode(',', (string) env('LAGAPAY_ANDROID_SHA256', ''))))),
 
     /*
     |--------------------------------------------------------------------------
-    | Dev scan
+    | Is local
     |--------------------------------------------------------------------------
     |
-    | Lets the app scan your own ticket (the "Scan (dev)" button on Mijn
-    | tickets) as if at the entrance, so you can join an evenement with
-    | tickets without a scanner. Off unless APP_ENV=local.
+    | Turns on the development shortcuts, all together:
+    | - test betalingen: until Mollie is built, opwaarderen and tickets kopen
+    |   are booked straight away without a payment (BetaalService);
+    | - dev scan: the app can scan your own ticket at the entrance and pay at
+    |   a terminal as if your kaart was scanned (otherwise those routes 404).
+    | On only for APP_ENV=local, so a production deploy can't hand out free
+    | munten or tickets by accident.
     |
     */
 
-    'dev_scan' => (bool) env('LAGAPAY_DEV_SCAN', env('APP_ENV') === 'local'),
+    'is_local' => env('APP_ENV') === 'local',
 
 ];

@@ -44,7 +44,7 @@ class WebTicketsTest extends TestCase
         parent::setUp();
         $this->withoutVite();
         config([
-            'lagapay.test_betalingen' => true,
+            'lagapay.is_local' => true,
             // Inertia's default is js/pages; this project uses js/Pages (case matters on Linux).
             'inertia.pages.paths'     => [resource_path('js/Pages')],
         ]);

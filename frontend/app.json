@@ -9,7 +9,11 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#09090b",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "nl.lagapay.app",
+      "associatedDomains": [
+        "applinks:lagapay.nl"
+      ]
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +26,44 @@
       "permissions": [
         "android.permission.CAMERA"
       ],
-      "package": "com.anonymous.lagapay"
+      "package": "nl.lagapay.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "lagapay.nl",
+              "pathPattern": "/e/..............."
+            },
+            {
+              "scheme": "https",
+              "host": "lagapay.nl",
+              "pathPrefix": "/g/"
+            },
+            {
+              "scheme": "https",
+              "host": "lagapay.nl",
+              "pathPrefix": "/t/"
+            },
+            {
+              "scheme": "https",
+              "host": "lagapay.nl",
+              "pathPrefix": "/m/"
+            },
+            {
+              "scheme": "https",
+              "host": "lagapay.nl",
+              "pathPrefix": "/k/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "web": {
       "output": "static",

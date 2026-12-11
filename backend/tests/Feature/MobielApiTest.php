@@ -335,7 +335,7 @@ class MobielApiTest extends TestCase
 
         // The scan makes me a deelnemer. Dev scan (my own ticket) only when enabled.
         $mijnTicket = DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->value('id');
-        config(['lagapay.dev_scan' => false]);
+        config(['lagapay.is_local' => false]);
         $this->postJson($this->url("/evenementen/{$evenement->id}/mijn-tickets/{$mijnTicket}/dev-scan"))->assertNotFound();
         $this->assertDatabaseHas('gebruiker_ticket', ['id' => $mijnTicket, 'gebruikt' => false]);
         $this->devScan($evenement, $mijnTicket)
@@ -541,11 +541,11 @@ class MobielApiTest extends TestCase
         $url = $this->url("/evenementen/{$evenement->id}/opwaarderen");
 
         // Off unless test betalingen are switched on (only APP_ENV=local by default).
-        config(['lagapay.test_betalingen' => false]);
+        config(['lagapay.is_local' => false]);
         $this->postJson($url, ['munten' => 5, 'voor' => 'persoonlijk'])
             ->assertForbidden()
             ->assertExactJson(['message' => 'Betalen is nog niet beschikbaar.']);
-        config(['lagapay.test_betalingen' => true]);
+        config(['lagapay.is_local' => true]);
 
         $this->postJson($url, ['munten' => 0, 'voor' => 'persoonlijk'])->assertUnprocessable()->assertJsonValidationErrors('munten');
         $this->postJson($url, ['munten' => 501, 'voor' => 'persoonlijk'])->assertUnprocessable()->assertJsonValidationErrors('munten');
@@ -581,7 +581,7 @@ class MobielApiTest extends TestCase
 
     public function test_tickets_kopen_zonder_betaling(): void
     {
-        config(['lagapay.test_betalingen' => true]);
+        config(['lagapay.is_local' => true]);
         $ik = $this->inloggen();
         $evenement = $this->evenement(['heeft_tickets' => true, 'code' => 'TICKET-KOPEN-01', 'start_datum' => now()->subHour()]);
         $dag = $this->ticket($evenement, 25, 'Dagticket', 10);
@@ -646,7 +646,7 @@ class MobielApiTest extends TestCase
 
     public function test_tickets_kopen_tot_de_capaciteit_en_tickets_toevoegen(): void
     {
-        config(['lagapay.test_betalingen' => true]);
+        config(['lagapay.is_local' => true]);
         $ik = $this->inloggen();
         $evenement = $this->evenement(['heeft_tickets' => true, 'code' => 'CAPACITEIT-0001', 'start_datum' => now()->subHour()]);
         $service = app(TicketService::class);
@@ -706,7 +706,7 @@ class MobielApiTest extends TestCase
 
     public function test_elk_ticket_kan_met_een_eigen_link_naar_een_vriend(): void
     {
-        config(['lagapay.test_betalingen' => true]);
+        config(['lagapay.is_local' => true]);
         $koper = $this->inloggen(['voornaam' => 'Lisa']);
         $evenement = $this->evenement(['heeft_tickets' => true, 'start_datum' => now()->subHour()]);
         $dag = $this->ticket($evenement, 25, 'Dagticket', 10);
@@ -837,7 +837,7 @@ class MobielApiTest extends TestCase
 
     public function test_ticket_link_gebruikt_oude_tickets_en_scan(): void
     {
-        config(['lagapay.test_betalingen' => true]);
+        config(['lagapay.is_local' => true]);
         $koper = $this->inloggen(['voornaam' => 'Lisa']);
         $evenement = $this->evenement(['heeft_tickets' => true, 'start_datum' => now()->addDay()]);
         $dag = $this->ticket($evenement, 25, 'Dagticket', 10);
@@ -885,7 +885,7 @@ class MobielApiTest extends TestCase
 
     public function test_ticket_link_gesloten_en_geblokkeerd(): void
     {
-        config(['lagapay.test_betalingen' => true]);
+        config(['lagapay.is_local' => true]);
         $koper = $this->inloggen(['voornaam' => 'Lisa']);
         $evenement = $this->evenement(['heeft_tickets' => true, 'start_datum' => now()->subHour()]);
         $dag = $this->ticket($evenement, 25, 'Dagticket', 10);
@@ -917,7 +917,7 @@ class MobielApiTest extends TestCase
 
     public function test_ticket_links_na_drie_mislukte_pogingen_even_geblokkeerd(): void
     {
-        config(['lagapay.test_betalingen' => true]);
+        config(['lagapay.is_local' => true]);
         $koper = $this->inloggen();
         $evenement = $this->evenement(['heeft_tickets' => true, 'start_datum' => now()->subHour()]);
         $dag = $this->ticket($evenement, 25, 'Dagticket');
@@ -1369,7 +1369,7 @@ class MobielApiTest extends TestCase
     /** Dev scan of one of my tickets (as if scanned at the entrance). */
     private function devScan(Evenement $evenement, int $ticketId): \Illuminate\Testing\TestResponse
     {
-        config(['lagapay.dev_scan' => true]);
+        config(['lagapay.is_local' => true]);
 
         return $this->postJson($this->url("/evenementen/{$evenement->id}/mijn-tickets/{$ticketId}/dev-scan"));
     }
