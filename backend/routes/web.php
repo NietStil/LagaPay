@@ -43,6 +43,8 @@ Route::domain(parse_url(config('app.url'), PHP_URL_HOST))->group(function () {
     Route::middleware('auth')->group(function () {
         Route::post('/logout', [AccountController::class, 'logout'])->name('web.logout');
         Route::get('/mijn-tickets', [TicketsController::class, 'overzicht'])->name('web.mijn-tickets');
+        Route::get('/account/verwijderen', [AccountController::class, 'verwijderForm'])->name('web.account.verwijderen');
+        Route::delete('/account', [AccountController::class, 'verwijder'])->middleware('throttle:6,1')->name('web.account.verwijder');
     });
 
     // The evenement link ({link_url}/e/{code}) that organisatoren share: opens the app when it's installed,

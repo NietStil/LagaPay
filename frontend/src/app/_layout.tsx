@@ -105,6 +105,7 @@ function RootLayoutNav() {
           <Stack.Screen name="toevoegen" />
           <Stack.Screen name="evenement/[id]" />
           <Stack.Screen name="wachtwoord" />
+          <Stack.Screen name="account-verwijderen" />
           <Stack.Screen name="e/[code]" options={{ animation: 'fade' }} />
           <Stack.Screen name="g/[code]" options={{ animation: 'fade' }} />
           <Stack.Screen name="t/[code]" options={{ animation: 'fade' }} />

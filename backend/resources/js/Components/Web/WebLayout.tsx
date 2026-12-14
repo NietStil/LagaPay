@@ -72,6 +72,9 @@ function GebruikerMenu({ naam }: { naam: string }) {
                     <a role="menuitem" href="/mijn-tickets" className={`${item} text-zinc-200 hover:text-white`}>
                         Mijn tickets
                     </a>
+                    <a role="menuitem" href="/account/verwijderen" className={`${item} text-zinc-400 hover:text-white`}>
+                        Account verwijderen
+                    </a>
                     <button role="menuitem" type="button" onClick={() => router.post('/logout')} className={`${item} text-rose-300 hover:text-rose-200`}>
                         Uitloggen
                     </button>

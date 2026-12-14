@@ -105,6 +105,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::put('/profiel', [ProfielController::class, 'update'])->name('profiel.update');
     Route::put('/profiel/wachtwoord', [ProfielController::class, 'wachtwoord'])->name('profiel.wachtwoord');
+    Route::delete('/profiel', [ProfielController::class, 'verwijder'])->middleware('throttle:6,1')->name('profiel.verwijder');
 });
 
 // Which environment the backend runs in. Dev builds of the app only show the dev buttons (Scan (dev), Scan polsband

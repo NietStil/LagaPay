@@ -354,6 +354,12 @@ The email is trimmed and lowercased before validation and storage (same as regis
 `PUT /profiel/wachtwoord` `{ huidig_wachtwoord?, wachtwoord, wachtwoord_confirmation }` → `{ message }`
 `huidig_wachtwoord` is required and must match when I already have a wachtwoord (Google-only accounts have none). `wachtwoord` min 8, confirmed. Stored hashed.
 
+`DELETE /profiel` `{ wachtwoord? }` → `{ message }`
+Deletes my account. `wachtwoord` is required and must match when I have one (Google-only accounts have none). 422 on
+`account` when I still organise an evenement. Leftover persoonlijke munten are lost (the app should warn first). The
+account is anonymised, not removed: name/email/wachtwoord/Google are wiped, all my tokens stop working (the app should
+then drop its token and go to login), my kaarten, deelnames, groepen and open ticket/munten links are removed. Throttled to 6/min.
+
 ### Wachtwoord vergeten
 
 `POST /wachtwoord-vergeten` `{ email }` → `{ message }` *(no auth needed, also works logged in; throttle 6/min)*
