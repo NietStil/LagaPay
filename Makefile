@@ -1,8 +1,11 @@
-.PHONY: help tools setup start stop expo up wait-db open down migrate fresh test front front-web
+.PHONY: help tools setup start stop restart expo up wait-db open down migrate fresh test front front-web
 
 COMPOSE  = cd backend && docker compose
 APP      = docker exec laravel-app
 SESSION  = lagapay
+# OPEN=0 starts without opening browser tabs (restart uses it: the tabs from the first start are still there).
+OPEN    ?= 1
+EXPO_WEB = $(if $(filter 1,$(OPEN)),--web,)
 TEST_ENV = -e APP_ENV=testing -e SESSION_DRIVER=array -e CACHE_STORE=array \
            -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e DB_URL=
 
@@ -11,6 +14,7 @@ help:
 	@echo "make tools      - install tmux if it's missing (part of setup)"
 	@echo "make start      - start containers + Expo"
 	@echo "make stop       - stop containers + Expo"
+	@echo "make restart    - stop everything, wait until it's down, start again (no new browser tabs)"
 	@echo "make expo       - show Expo (QR code, r = reload); Ctrl+b then d to go back"
 	@echo "make up         - start containers only (also picks up .env changes) and open the site"
 	@echo "make open       - open the site (APP_URL) in your browser"
@@ -46,12 +50,22 @@ start: up
 	@command -v tmux >/dev/null || { echo "tmux is missing: run make tools"; exit 1; }
 	@tmux has-session -t $(SESSION) 2>/dev/null \
 		&& echo "Expo is already running" \
-		|| tmux new-session -d -s $(SESSION) -c "$(CURDIR)/frontend" "npx expo start --web; echo; echo 'Expo stopped. Press Enter to close.'; read x"
+		|| tmux new-session -d -s $(SESSION) -c "$(CURDIR)/frontend" "npx expo start $(EXPO_WEB); echo; echo 'Expo stopped. Press Enter to close.'; read x"
 	@echo "Running.\n - 'make expo' shows Expo; Ctrl+b then d to go back\n - 'make stop' stops everything."
 
 stop:
 	@tmux kill-session -t $(SESSION) 2>/dev/null && echo "Expo stopped" || echo "Expo wasn't running"
 	$(COMPOSE) stop
+
+# Make runs prerequisites in no guaranteed order, so restart calls stop and start itself, one after the other.
+restart:
+	@$(MAKE) --no-print-directory stop
+	@echo "Waiting until everything is down..."
+	@for i in $$(seq 15); do pgrep -f "[e]xpo start" >/dev/null || break; sleep 1; done; \
+	pgrep -f "[e]xpo start" >/dev/null && { echo "Expo is still running after 15s"; exit 1; }; \
+	test -z "$$($(COMPOSE) ps -q)" || { echo "Containers are still running"; exit 1; }
+	@$(MAKE) --no-print-directory start OPEN=0
+	@echo "Restarted. Reload your open browser tabs (F5)."
 
 expo:
 	@tmux attach -t $(SESSION) 2>/dev/null || echo "Expo isn't running: make start"
@@ -68,7 +82,8 @@ wait-db:
 
 # Opens APP_URL from backend/.env in the browser once the database and the site answer (WSL, macOS or Linux).
 open: wait-db
-	@url=$$(grep '^APP_URL=' backend/.env | cut -d= -f2- | tr -d '"\r'); \
+	@[ "$(OPEN)" = "1" ] || exit 0; \
+	url=$$(grep '^APP_URL=' backend/.env | cut -d= -f2- | tr -d '"\r'); \
 	for i in $$(seq 30); do curl -s -o /dev/null "$$url" && break; sleep 1; done; \
 	if command -v explorer.exe >/dev/null; then explorer.exe "$$url" || true; \
 	elif command -v open >/dev/null; then open "$$url"; \
