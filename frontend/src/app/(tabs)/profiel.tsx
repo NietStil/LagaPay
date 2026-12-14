@@ -243,6 +243,13 @@ export default function ProfielScreen() {
       </View>
 
       <Button title="Uitloggen" variant="danger" onPress={() => void logUit()} loading={uitloggen} />
+
+      <Button
+        title="Account verwijderen"
+        variant="secondary"
+        onPress={() => router.push('/account-verwijderen')}
+        disabled={uitloggen}
+      />
     </Screen>
   );
 }

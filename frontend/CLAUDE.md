@@ -46,6 +46,7 @@ src/
     m/[code].tsx                Munten link from a friend: no screen, claims right away, opens the evenement with "x munten ontvangen van y"
     t/[code].tsx                Ticket link from a friend: shows which ticket, "Ticket ophalen" claims it, opens the evenement (or its tickets until scanned)
     wachtwoord.tsx              Wachtwoord wijzigen
+    account-verwijderen.tsx     Account verwijderen (DELETE /profiel, then logout)
     evenement/[id]/_layout.tsx  Stack for one evenement (no headers)
     evenement/[id]/index.tsx    Overzicht persoonlijk (open/gesloten)  ⇄  groep.tsx (Groep)
     evenement/[id]/koppelen.tsx Kaart koppelen ?soort=persoonlijk|groep (NFC scan design, no NFC yet) · opwaarderen.tsx ?voor=persoonlijk|groep

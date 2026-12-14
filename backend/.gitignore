@@ -18,9 +18,13 @@
 /public/fonts-manifest.dev.json
 /public/hot
 /public/storage
+# Log of deleted accounts (ids): never commit it, see AccountVerwijderService.
+/storage/app/private/verwijderde-gebruikers.log
 /storage/*.key
 /storage/pail
 /storage
+# Log of deleted accounts (ids): never commit it, see AccountVerwijderService.
+/storage/app/private/verwijderde-gebruikers.log
 /vendor
 _ide_helper.php
 Homestead.json

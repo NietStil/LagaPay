@@ -186,6 +186,18 @@ export async function updateWachtwoord(data: WachtwoordUpdate): Promise<string> 
   return res.data.message;
 }
 
+/**
+ * Deletes my account (DELETE /profiel). `wachtwoord` only when I have one (Google-only accounts don't). Afterwards
+ * every token is gone: log out locally.
+ */
+export async function verwijderAccount(wachtwoord?: string): Promise<string> {
+  const res = await apiClient.delete('/profiel', {
+    body: JSON.stringify(wachtwoord ? { wachtwoord } : {}),
+    headers: { 'Content-Type': 'application/json' },
+  });
+  return res.data.message;
+}
+
 /** Mails a link to set a new wachtwoord on the website. Same message whether or not the email has an account. */
 export async function wachtwoordVergeten(email: string): Promise<string> {
   const res = await apiClient.post('/wachtwoord-vergeten', { email });

@@ -4,9 +4,13 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\InloggenRequest;
+use App\Services\Account\AccountVerwijderService;
 use App\Services\Account\RegistratieService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 /**
@@ -17,6 +21,7 @@ class AccountController extends Controller
 {
     public function __construct(
         protected RegistratieService $registratie,
+        protected AccountVerwijderService $verwijderService,
     ) {}
 
     public function loginForm()
@@ -61,5 +66,38 @@ class AccountController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('landing');
+    }
+
+    public function verwijderForm(Request $request)
+    {
+        return Inertia::render('Web/AccountVerwijderen', [
+            // Google-only accounts have no wachtwoord to confirm with.
+            'heeftWachtwoord' => filled($request->user()->getAuthPassword()),
+        ]);
+    }
+
+    /** Deletes my account (see AccountVerwijderService), logs me out and shows the login page with a message. */
+    public function verwijder(Request $request)
+    {
+        $gebruiker = $request->user();
+        $heeftWachtwoord = filled($gebruiker->getAuthPassword());
+
+        $validated = $request->validate([
+            'wachtwoord' => [Rule::requiredIf($heeftWachtwoord), 'nullable', 'string'],
+        ], [
+            'wachtwoord.required' => 'Vul je wachtwoord in.',
+        ]);
+
+        if ($heeftWachtwoord && ! Hash::check((string) $validated['wachtwoord'], $gebruiker->getAuthPassword())) {
+            throw ValidationException::withMessages(['wachtwoord' => ['Het wachtwoord is onjuist.']]);
+        }
+
+        $this->verwijderService->verwijder($gebruiker);
+
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('web.login')->with('status', 'Je account is verwijderd.');
     }
 }
