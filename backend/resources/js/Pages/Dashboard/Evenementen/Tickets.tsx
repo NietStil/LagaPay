@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { router } from '@inertiajs/react';
 import type { Evenement, Ticket } from '../../../types/type';
+import { bevestig } from '../../../Components/Bevestig';
 
 interface SelectedEvenementProps {
     evenement: Evenement;
@@ -55,8 +56,8 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
         });
     };
 
-    const handleDeleteTicket = (ticketId: number) => {
-        if (confirm('Weet je zeker dat je dit ticket type wilt verwijderen?')) {
+    const handleDeleteTicket = async (ticketId: number) => {
+        if (await bevestig('Ticket type verwijderen', 'Weet je zeker dat je dit ticket type wilt verwijderen?', { bevestigLabel: 'Verwijderen', destructief: true })) {
             router.delete(`/dashboard/evenementen/${evenement.id}/tickets/${ticketId}`, {
                 preserveScroll: true,
             });

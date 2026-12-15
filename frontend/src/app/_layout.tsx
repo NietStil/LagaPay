@@ -8,6 +8,7 @@ import "../global.css";
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { kleuren } from '@/components/lagapay/kleuren';
+import { MeldingHost } from '@/components/lagapay/melding-host';
 import { AuthProvider, useAuth } from '@/context/auth-context';
 import { isPendingLinkPad, setPendingLink, takePendingLink } from '@/lib/pending-link';
 import { laadActieveTerminal, useActieveTerminal, zetActieveTerminal } from '@/lib/terminal';
@@ -124,6 +125,8 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <RootLayoutNav />
+      {/* Outside RootLayoutNav so pop-ups (meld / bevestig) also show while it is loading. */}
+      <MeldingHost />
     </AuthProvider>
   );
 }

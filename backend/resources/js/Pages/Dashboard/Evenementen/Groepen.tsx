@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { router } from '@inertiajs/react';
 import type { Evenement, Groep } from '../../../types/type';
+import { bevestig } from '../../../Components/Bevestig';
 
 interface SelectedEvenementProps {
     evenement: Evenement;
@@ -68,8 +69,8 @@ export default function Groepen({ evenement, groepen, transacties }: SelectedEve
         }
     };
 
-    const handleDeleteGroep = (groepId: number) => {
-        if (confirm('Weet je zeker dat je deze groep wilt verwijderen?')) {
+    const handleDeleteGroep = async (groepId: number) => {
+        if (await bevestig('Groep verwijderen', 'Weet je zeker dat je deze groep wilt verwijderen?', { bevestigLabel: 'Verwijderen', destructief: true })) {
             router.delete(`/dashboard/evenementen/${evenement.id}/groepen/${groepId}`, {
                 preserveScroll: true,
                 onSuccess: () => {

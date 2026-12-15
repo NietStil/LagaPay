@@ -28,6 +28,7 @@ export {
 export { HeroCard, type HeroCardProps, type HeroCardVariant } from './hero-card';
 export { Icon, ICON_NAMES, type IconName, type IconProps } from './icon';
 export { kleuren } from './kleuren';
+export { MeldingHost } from './melding-host';
 export { QrCode, type QrCodeProps } from './qr-code';
 export { QrScanner, type QrScannerProps } from './qr-scanner';
 export { ScanRingen, type ScanRingenProps } from './scan-ringen';

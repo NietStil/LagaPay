@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import WebLayout, { Melding } from '../../Components/Web/WebLayout';
+import { bevestig } from '../../Components/Bevestig';
 
 interface AccountVerwijderenProps {
     /** Google-only accounts have none, so they don't confirm with it. */
@@ -20,10 +21,11 @@ export default function AccountVerwijderen({ heeftWachtwoord }: AccountVerwijder
     const [wachtwoord, setWachtwoord] = useState('');
     const [bezig, setBezig] = useState(false);
 
-    const verwijder = (e: React.FormEvent) => {
+    const verwijder = async (e: React.FormEvent) => {
         e.preventDefault();
         if (bezig || (heeftWachtwoord && !wachtwoord)) return;
-        if (!window.confirm('Account verwijderen\n\nWeet je het zeker? Dit kan niet ongedaan worden gemaakt.')) return;
+        const zeker = await bevestig('Account verwijderen', 'Weet je het zeker? Dit kan niet ongedaan worden gemaakt.', { bevestigLabel: 'Verwijderen', destructief: true });
+        if (!zeker) return;
 
         setBezig(true);
         router.delete('/account', {

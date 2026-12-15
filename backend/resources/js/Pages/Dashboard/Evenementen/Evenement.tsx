@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { router, Link } from '@inertiajs/react';
 import type { Evenement } from '../../../types/type';
 import DeelnameLink from '../../../Components/Evenementen/DeelnameLink';
+import { bevestig } from '../../../Components/Bevestig';
 
 interface SelectedEvenementProps {
     evenement: Evenement;
@@ -560,8 +561,8 @@ export default function Evenement({ evenement, producten_verkoop }: SelectedEven
                         </p>
                     </div>
                     <button
-                        onClick={() => {
-                            if (confirm(`Weet je zeker dat je "${evenement.naam}" wilt verwijderen? Alle tickets, groepen, producten en transacties van dit evenement worden ook verwijderd. Dit kan niet ongedaan worden gemaakt.`)) {
+                        onClick={async () => {
+                            if (await bevestig('Evenement verwijderen', `Weet je zeker dat je "${evenement.naam}" wilt verwijderen? Alle tickets, groepen, producten en transacties van dit evenement worden ook verwijderd. Dit kan niet ongedaan worden gemaakt.`, { bevestigLabel: 'Verwijderen', destructief: true })) {
                                 router.delete(`/dashboard/evenementen/${evenement.id}`);
                             }
                         }}

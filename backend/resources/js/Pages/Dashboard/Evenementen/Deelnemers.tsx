@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { router } from '@inertiajs/react';
 import DeelnameLink from '../../../Components/Evenementen/DeelnameLink';
 import type { Evenement } from '../../../types/type';
+import { bevestig } from '../../../Components/Bevestig';
 
 interface SelectedEvenementProps {
     evenement: Evenement;
@@ -59,8 +60,8 @@ export default function Deelnemers({ evenement, deelnemers, transacties, soort =
         );
     };
 
-    const handleKickUser = (gebruikerId: number) => {
-        if (confirm('Weet je zeker dat je deze deelnemer wilt blokkeren voor dit evenement?')) {
+    const handleKickUser = async (gebruikerId: number) => {
+        if (await bevestig('Deelnemer blokkeren', 'Weet je zeker dat je deze deelnemer wilt blokkeren voor dit evenement?', { bevestigLabel: 'Blokkeren', destructief: true })) {
             router.delete(`/dashboard/evenementen/${evenement.id}/deelnemers/${gebruikerId}`, {
                 preserveScroll: true,
                 onSuccess: () => setActiveMenuId(null),
@@ -75,8 +76,8 @@ export default function Deelnemers({ evenement, deelnemers, transacties, soort =
         });
     };
 
-    const handleDisableKaarten = (gebruikerId: number) => {
-        if (confirm('Weet je zeker dat je alle kaarten van deze deelnemer wilt deactiveren?')) {
+    const handleDisableKaarten = async (gebruikerId: number) => {
+        if (await bevestig('Kaarten deactiveren', 'Weet je zeker dat je alle kaarten van deze deelnemer wilt deactiveren?', { bevestigLabel: 'Deactiveren', destructief: true })) {
             router.post(`/dashboard/evenementen/${evenement.id}/deelnemers/${gebruikerId}/disable-kaarten`, {}, {
                 preserveScroll: true,
                 onSuccess: () => setActiveMenuId(null),
@@ -84,8 +85,8 @@ export default function Deelnemers({ evenement, deelnemers, transacties, soort =
         }
     };
 
-    const handleKickGroepen = (gebruikerId: number) => {
-        if (confirm('Weet je zeker dat je deze deelnemer wilt verwijderen uit alle groepen van dit evenement?')) {
+    const handleKickGroepen = async (gebruikerId: number) => {
+        if (await bevestig('Uit groepen verwijderen', 'Weet je zeker dat je deze deelnemer wilt verwijderen uit alle groepen van dit evenement?', { bevestigLabel: 'Verwijderen', destructief: true })) {
             router.post(`/dashboard/evenementen/${evenement.id}/deelnemers/${gebruikerId}/kick-groepen`, {}, {
                 preserveScroll: true,
                 onSuccess: () => setActiveMenuId(null),

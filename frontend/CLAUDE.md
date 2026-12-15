@@ -61,7 +61,7 @@ src/
   lib/api/client.ts             fetch wrapper (apiClient), BASE_URL detection, tokenStorage (AsyncStorage)
   lib/api/lagapay.ts, types.ts  Typed API calls + shapes (contract: app-design/API.md), foutmelding(err)
   lib/format.ts                 Dutch date/money/munten formatting (hand-rolled, no Intl)
-  lib/melding.ts                meld / bevestig / nietBeschikbaar (cross-platform alerts)
+  lib/melding.ts                meld / bevestig / nietBeschikbaar: LagaPay-styled pop-ups, shown by <MeldingHost /> (components/lagapay/melding-host.tsx) in the root layout
   lib/links.ts                  parseLagaPayLink (QR / shared link → /e/{code} | /g/{code} | /t/{code} | /m/{code} | /k/{code})
   lib/pending-link.ts           Join link opened while logged out, continued after login
   lib/deelnemen.ts              openEvenementLink / openGroepLink: where a link leads (evenement, groep or tickets)

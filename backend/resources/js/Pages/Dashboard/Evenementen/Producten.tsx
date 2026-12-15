@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import type { Evenement, Product, ProductCategorie } from '../../../types/type';
+import { bevestig } from '../../../Components/Bevestig';
 
 interface SelectedEvenementProps {
     evenement: Evenement;
@@ -93,9 +94,9 @@ export default function Producten({ evenement }: SelectedEvenementProps) {
         request('put', `/categorieen/${id}`, { naam }, null, 'Fout bij het opslaan van categorie.');
     };
 
-    const handleDeleteCategorie = (categorie: ProductCategorie) => {
+    const handleDeleteCategorie = async (categorie: ProductCategorie) => {
         const aantal = categorie.producten?.length || 0;
-        if (aantal > 0 && !confirm(`Weet je zeker dat je "${categorie.naam}" wilt verwijderen? De ${aantal} ${aantal === 1 ? 'product' : 'producten'} in deze categorie worden ook verwijderd.`)) {
+        if (aantal > 0 && !(await bevestig('Categorie verwijderen', `Weet je zeker dat je "${categorie.naam}" wilt verwijderen? De ${aantal} ${aantal === 1 ? 'product' : 'producten'} in deze categorie worden ook verwijderd.`, { bevestigLabel: 'Verwijderen', destructief: true }))) {
             return;
         }
 
