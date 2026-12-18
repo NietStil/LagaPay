@@ -9,8 +9,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Guards the dashboard routes /dashboard/evenementen/{id} and /dashboard/evenementen/{evenement_id}/*:
- * only the organisator who owns the evenement (or an admin) gets through, otherwise 404, so other
- * organisatoren can't tell the evenement exists. The evenement is stored on the request as the
+ * only the organisator who owns the evenement gets through, otherwise 404, so others can't tell the evenement exists.
+ * Admins included: they only open or close evenementen from Beheer, they don't see or change an evenement's data. The evenement is stored on the request as the
  * "evenement" attribute.
  */
 class EvenementOrganisator
@@ -28,7 +28,7 @@ class EvenementOrganisator
             ? Evenement::find((int) $evenementId)
             : null;
 
-        if (! $evenement || ((int) $evenement->gebruiker !== (int) $gebruiker->id && $gebruiker->rol !== 'admin')) {
+        if (! $evenement || (int) $evenement->gebruiker !== (int) $gebruiker->id) {
             abort(404);
         }
 

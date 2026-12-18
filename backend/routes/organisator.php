@@ -12,6 +12,10 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Auth\SocialiteController;
 use App\Http\Controllers\Auth\WachtwoordController;
 use App\Http\Controllers\Dashboard\DashboardController;
+use App\Http\Controllers\Beheer\BeheerController;
+use App\Http\Middleware\AlleenAdmin;
+use App\Http\Middleware\AlleenOrganisator;
+use App\Http\Controllers\Dashboard\AccountController;
 use App\Http\Middleware\EvenementOrganisator;
 use App\Http\Middleware\HeeftWebToegang;
 use App\Http\Middleware\StuurOrganisatorNaarDashboard;
@@ -46,9 +50,18 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
 
     Route::middleware(HeeftWebToegang::class)->group(function() {
+        // The commercial side, organisatoren only (an admin is sent to /beheer): Overzicht, Mijn evenementen, Account.
+        Route::middleware(AlleenOrganisator::class)->group(function () {
+            Route::get('/dashboard', [DashboardController::class, 'overzicht'])->name('dashboard');
+            Route::get('/dashboard/evenementen', [DashboardController::class, 'index'])->name('evenementen');
+            Route::post('/dashboard/evenementen', [EvenementController::class, 'create'])->name('store');
+            Route::get('/dashboard/account', [AccountController::class, 'index'])->name('account');
+            Route::put('/dashboard/account', [AccountController::class, 'update'])->name('account.update');
+            Route::put('/dashboard/account/wachtwoord', [AccountController::class, 'wachtwoord'])->name('account.wachtwoord');
+        });
+
+        // One evenement's own pages: only its organisator (EvenementOrganisator), not even an admin.
         Route::prefix('dashboard/evenementen')->group(function () {
-            Route::get('/', [DashboardController::class, 'index'])->name('evenementen');
-            Route::post('/', [EvenementController::class, 'create'])->name('store');
             Route::middleware(EvenementOrganisator::class)->group(function () {
                 Route::get('/{id}', [EvenementController::class, 'show'])->name('show');
                 Route::delete('/{id}', [EvenementController::class, 'destroy'])->name('destroy');
@@ -72,5 +85,31 @@ Route::middleware('auth')->group(function () {
                 Route::delete('/tickets/{id}', [TicketsController::class, 'delete'])->name('ticket.destroy');
             });
         })->name('evenementen.');
+
+        // Beheer pages (only rol 'admin', others 403): statistieken, gebruikers, groepen, alle evenementen, instellingen.
+        Route::prefix('beheer')->name('beheer.')->middleware(AlleenAdmin::class)->group(function () {
+            Route::redirect('/', '/beheer/statistieken')->name('home');
+            Route::get('/statistieken', [BeheerController::class, 'statistieken'])->name('statistieken');
+            Route::get('/gebruikers', [BeheerController::class, 'gebruikers'])->name('gebruikers');
+            Route::get('/groepen', [BeheerController::class, 'groepen'])->name('groepen');
+            Route::get('/evenementen', [BeheerController::class, 'evenementen'])->name('evenementen');
+            Route::get('/instellingen', [BeheerController::class, 'instellingen'])->name('instellingen');
+
+            Route::put('/gebruikers/{gebruiker}/rol', [BeheerController::class, 'rolWijzigen'])->name('gebruikers.rol');
+            Route::post('/rollen', [BeheerController::class, 'rolGeven'])->name('rollen.geven');
+            Route::put('/evenementen/{evenement}/open', [BeheerController::class, 'openWijzigen'])->name('evenementen.open');
+
+            // Expandable rows: details are loaded as JSON when a row opens.
+            Route::get('/gebruikers/{gebruiker}/details', [BeheerController::class, 'gebruikerDetails'])->name('gebruikers.details');
+            Route::get('/gebruikers/{gebruiker}/transacties', [BeheerController::class, 'gebruikerTransacties'])->name('gebruikers.transacties');
+            Route::post('/gebruikers/{gebruiker}/blokkeren', [BeheerController::class, 'accountBlokkeren'])->name('gebruikers.blokkeren');
+            Route::post('/gebruikers/{gebruiker}/deblokkeren', [BeheerController::class, 'accountDeblokkeren'])->name('gebruikers.deblokkeren');
+            Route::post('/evenementen/{evenement}/deelnemers/{gebruiker}/blokkeren', [BeheerController::class, 'deelnemerBlokkeren'])->name('deelnemers.blokkeren');
+            Route::post('/evenementen/{evenement}/deelnemers/{gebruiker}/deblokkeren', [BeheerController::class, 'deelnemerDeblokkeren'])->name('deelnemers.deblokkeren');
+            Route::get('/groepen/{groep}/details', [BeheerController::class, 'groepDetails'])->name('groepen.details');
+            Route::get('/groepen/{groep}/transacties', [BeheerController::class, 'groepTransacties'])->name('groepen.transacties');
+            Route::delete('/groepen/{groep}/leden/{gebruiker}', [BeheerController::class, 'lidVerwijderen'])->name('groepen.leden.verwijderen');
+            Route::get('/evenementen/{evenement}/tickets', [BeheerController::class, 'evenementTickets'])->name('evenementen.tickets');
+        });
     });
 });

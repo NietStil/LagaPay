@@ -39,7 +39,8 @@ class TicketScanService {
 
         $isTerminal = Terminal::where('evenement_id', $evenement->id)->where('user_id', $scanner->id)->where('actief', true)->exists();
 
-        if ($scanner->rol !== 'admin' && (int) $evenement->gebruiker !== $scanner->id && ! $isTerminal) {
+        // Only the evenement's own organisator or one of its terminals; an admin doesn't touch other people's evenementen.
+        if ((int) $evenement->gebruiker !== $scanner->id && ! $isTerminal) {
             throw new TicketScanFout('Je mag tickets van dit evenement niet scannen.', 403);
         }
 

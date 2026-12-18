@@ -125,6 +125,12 @@ class Evenement extends Model
         return $query->whereIn('terminal_link_id', Link::select('id')->where('soort', Link::TERMINAL)->where('code', $code));
     }
 
+    /** The organisator who made the evenement (column `gebruiker`). */
+    public function organisator(): BelongsTo
+    {
+        return $this->belongsTo(Gebruiker::class, 'gebruiker');
+    }
+
     public function deelnemers(): BelongsToMany
     {
         return $this->belongsToMany(Gebruiker::class, 'gebruiker_evenement', 'evenement_id', 'gebruiker_id')

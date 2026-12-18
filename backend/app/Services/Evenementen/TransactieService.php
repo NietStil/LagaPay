@@ -108,7 +108,8 @@ class TransactieService {
     }
 
     /** How a transactie type reads in the dashboard's activity ("… munten {actie}"). */
-    private function actie(?string $type): string {
+    /** The verb for a transactie type: "heeft 6 munten uitgegeven". Also used by Beheer (BeheerDetailsService). */
+    public static function actie(?string $type): string {
         return match ($type) {
             'opwaardering', 'ticket' => 'gekocht',
             'overdracht_uit' => 'gedeeld',

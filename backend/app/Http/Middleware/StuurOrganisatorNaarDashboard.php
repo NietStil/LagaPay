@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Sends logged-in organisatoren and admins straight to the dashboard. Guests and logged-in normal accounts
+ * Sends logged-in organisatoren straight to their Overzicht and admins to Beheer. Guests and logged-in normal accounts
  * get the page itself (a redirect would only end in HeeftWebToegang's 401 for them).
  */
 class StuurOrganisatorNaarDashboard
@@ -18,7 +18,7 @@ class StuurOrganisatorNaarDashboard
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->user()?->heeftWebToegang()) {
-            return redirect()->route('evenementen');
+            return redirect($request->user()->startPagina());
         }
 
         return $next($request);
