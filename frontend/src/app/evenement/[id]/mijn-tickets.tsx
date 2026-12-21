@@ -1,4 +1,5 @@
 // Mijn tickets: my bought tickets of one evenement as QR codes, one per page; swipe through them.
+// The QR codes are made on the phone and change every 15 seconds (lib/ticket-qr.ts): a screenshot stops working.
 // A ticket that was scanned at the entrance turns grey with a "Gebruikt" tag. While the screen is open it refetches
 // every few seconds, so that happens right after the scan.
 // Every unused ticket can be given to one friend with "Geef aan een vriend" on its card: that makes a link for exactly
@@ -31,6 +32,7 @@ import { useDevModus } from '@/hooks/use-dev-modus';
 import { devScanTicket, foutmelding, getMijnEvenementTickets } from '@/lib/api/lagapay';
 import type { TicketQr, TicketWeggegeven } from '@/lib/api/types';
 import { formatDatum, formatMunten, formatTijd } from '@/lib/format';
+import { useTicketQr } from '@/lib/ticket-qr';
 
 /** How often the tickets are refetched while the screen is open, to show a scan at the entrance. */
 const VERVERS_MS = 5000;
@@ -219,9 +221,13 @@ interface TicketKaartProps {
   bezig?: boolean;
 }
 
-/** Ticket naam + status, the QR code (greyed out with a "Gebruikt" tag once scanned) and the code in text. */
+/**
+ * Ticket naam + status and the rotating QR code (greyed out with a "Gebruikt" tag once scanned). The QR code is made
+ * on the phone and changes every few seconds (lib/ticket-qr.ts), so a screenshot of it doesn't get anyone in.
+ */
 function TicketKaart({ ticket, nummer, totaal, evenementNaam, verlopen, breedte, onDevScan, bezig = false }: TicketKaartProps) {
   const { id: evenementId } = useLocalSearchParams<{ id: string }>();
+  const { qr, over } = useTicketQr(ticket.id, ticket.qr_sleutel, ticket.qr_stap);
   // Card padding (20 × 2) and the white quiet zone around the code (12 × 2).
   const qrGrootte = Math.min(MAX_QR, breedte - 64);
   const regel = [`Ticket ${nummer} van ${totaal}`, ticket.munten ? `Incl. ${formatMunten(ticket.munten)}` : null]
@@ -249,7 +255,7 @@ function TicketKaart({ ticket, nummer, totaal, evenementNaam, verlopen, breedte,
 
       <View accessibilityLabel={ticket.gebruikt ? 'QR-code, gebruikt' : 'QR-code om te scannen bij de ingang'}>
         <View className={`rounded-2xl bg-white p-3 ${ticket.gebruikt ? 'opacity-20' : ''}`}>
-          <QrCode value={ticket.qr} size={qrGrootte} />
+          <QrCode value={qr} size={qrGrootte} />
         </View>
         {ticket.gebruikt ? (
           <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
@@ -260,9 +266,9 @@ function TicketKaart({ ticket, nummer, totaal, evenementNaam, verlopen, breedte,
         ) : null}
       </View>
 
-      <Text selectable className="font-mono text-xs text-zinc-500">
-        {ticket.code}
-      </Text>
+      {!ticket.gebruikt ? (
+        <Text className="text-xs text-zinc-500">Vernieuwt over {over} s · screenshots werken niet bij de ingang</Text>
+      ) : null}
       <Text className="text-center text-[13px] text-zinc-400">
         {ticket.gebruikt
           ? ticket.gebruikt_op

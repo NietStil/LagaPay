@@ -1,5 +1,5 @@
 import React from 'react';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 
 interface WebLayoutProps {
     title: string;
@@ -23,64 +23,25 @@ export default function WebLayout({ title, children }: WebLayoutProps) {
     );
 }
 
-/** Top bar of the main domain: the logo, and top right "Inloggen" or, when logged in, my name with a menu. */
-export function WebHeader() {
-    const { auth } = usePage().props as { auth?: { user?: { voornaam?: string } | null } };
-    const gebruiker = auth?.user;
-
+/**
+ * Top bar of the main domain: the logo, and on the landing page a button to the organisator dashboard. There is no
+ * login or "my tickets" for ticket buyers on purpose: they only log in on the way to buying, their tickets are in the app.
+ */
+export function WebHeader({ organisatorUrl }: { organisatorUrl?: string }) {
     return (
         <header className="relative z-20 w-full border-b border-zinc-800/80 px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
             <a href="/" className="font-bold text-lg tracking-tight text-white select-none">
                 Laga<span className="text-purple-400">Pay</span>
             </a>
-            {gebruiker ? (
-                <GebruikerMenu naam={gebruiker.voornaam ?? 'Account'} />
-            ) : (
+            {organisatorUrl && (
                 <a
-                    href="/login"
+                    href={organisatorUrl}
                     className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-sm transition-colors border border-zinc-700/60"
                 >
-                    Inloggen
+                    Voor organisatoren
                 </a>
             )}
         </header>
-    );
-}
-
-/**
- * My name; hovering (or focusing, so a tap on a phone and the keyboard work too) opens the menu.
- * The menu hangs from the name with padding instead of a margin, so moving the mouse down doesn't close it.
- */
-function GebruikerMenu({ naam }: { naam: string }) {
-    const item = 'block w-full px-4 py-2.5 text-left text-sm hover:bg-zinc-800 focus:bg-zinc-800 focus:outline-none transition-colors';
-
-    return (
-        <div className="group relative">
-            <button
-                type="button"
-                aria-haspopup="menu"
-                className="flex max-w-[60vw] items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-zinc-200 transition-colors hover:bg-zinc-800/70 group-focus-within:bg-zinc-800/70"
-            >
-                <span className="truncate">{naam}</span>
-                <svg className="h-4 w-4 shrink-0 text-zinc-400 transition-transform group-hover:rotate-180 group-focus-within:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
-                    <polyline points="6 9 12 15 18 9" />
-                </svg>
-            </button>
-
-            <div className="invisible absolute right-0 top-full pt-2 opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
-                <div role="menu" className="w-48 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 py-1 shadow-xl">
-                    <a role="menuitem" href="/mijn-tickets" className={`${item} text-zinc-200 hover:text-white`}>
-                        Mijn tickets
-                    </a>
-                    <a role="menuitem" href="/account/verwijderen" className={`${item} text-zinc-400 hover:text-white`}>
-                        Account verwijderen
-                    </a>
-                    <button role="menuitem" type="button" onClick={() => router.post('/logout')} className={`${item} text-rose-300 hover:text-rose-200`}>
-                        Uitloggen
-                    </button>
-                </div>
-            </div>
-        </div>
     );
 }
 

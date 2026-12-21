@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * One bought ticket (a row of gebruiker_ticket): its own QR code, and whether it was used at the entrance.
+ * One bought ticket (a row of gebruiker_ticket): its own rotating QR code (see qr()), and whether it was used at the entrance.
  *
  * `gebruiker_id` is the holder, `gekocht_door` the buyer (who paid; null on rows added without it, which then
  * count as bought by the holder). While the ticket is unused (kanDelen()) the holder can make a link that gives
@@ -100,10 +100,55 @@ class GekochtTicket extends Model
         return CodeService::uniekeCode(static::class, 20, 'deel_code');
     }
 
-    /** The text in the QR code: "LAGAPAY-TICKET:{code}". */
-    public function qr(): string
+    /**
+     * How long one QR code is valid: the app draws a new one every QR_STAP seconds (TOTP-like), so a screenshot of
+     * it stops working. Keep in step with QR_STAP_SECONDEN in frontend/src/lib/ticket-qr.ts.
+     */
+    public const QR_STAP = 15;
+
+    /** How many steps before and after now are still accepted (phone clocks drift a bit): ±1 = up to ±30 s. */
+    public const QR_SPELING = 1;
+
+    /**
+     * The secret the app makes the rotating QR codes with, sent along with my tickets. Derived from the ticket's code
+     * (never sent itself), so it changes when the ticket is given to a friend: the giver's copy stops working.
+     */
+    public function qrSleutel(): string
     {
-        return self::QR_VOORVOEGSEL . $this->code;
+        return hash_hmac('sha256', 'ticket-qr:' . $this->code, (string) config('app.key'));
+    }
+
+    /**
+     * The text in the QR code at this moment: "LAGAPAY-TICKET:{id}.{stap}.{handtekening}". The app builds the same
+     * text itself, offline, from qrSleutel(); this one is for tests and the server side.
+     */
+    public function qr(?int $stap = null): string
+    {
+        $stap ??= self::huidigeStap();
+
+        return self::QR_VOORVOEGSEL . "{$this->id}.{$stap}." . self::handtekening($this->qrSleutel(), $this->id, $stap);
+    }
+
+    /** Whether the signature is right for this ticket and its step is now (± QR_SPELING). */
+    public function qrKlopt(int $stap, string $handtekening): bool
+    {
+        if (abs($stap - self::huidigeStap()) > self::QR_SPELING) {
+            return false;
+        }
+
+        return hash_equals(self::handtekening($this->qrSleutel(), $this->id, $stap), $handtekening);
+    }
+
+    /** The current time step (unix time / QR_STAP). */
+    public static function huidigeStap(): int
+    {
+        return intdiv(now()->getTimestamp(), self::QR_STAP);
+    }
+
+    /** First 32 hex characters (128 bits) of HMAC-SHA256("{id}.{stap}") with the ticket's sleutel. */
+    protected static function handtekening(string $sleutel, int $id, int $stap): string
+    {
+        return substr(hash_hmac('sha256', "{$id}.{$stap}", $sleutel), 0, 32);
     }
 
     /** A new unguessable ticket code (20 nanoid characters, about 120 bits). */
@@ -112,11 +157,23 @@ class GekochtTicket extends Model
         return CodeService::uniekeCode(static::class, 20);
     }
 
-    /** The code from scanned QR content ("LAGAPAY-TICKET:{code}") or a typed code. */
-    public static function codeUit(string $gescand): string
+    /**
+     * [id, stap, handtekening] from scanned QR content ("LAGAPAY-TICKET:{id}.{stap}.{handtekening}", the prefix
+     * may be left out), or null when it isn't a rotating ticket QR code. The old static codes are no longer accepted.
+     *
+     * @return array{0: int, 1: int, 2: string}|null
+     */
+    public static function qrUit(string $gescand): ?array
     {
         $gescand = trim($gescand);
+        if (str_starts_with($gescand, self::QR_VOORVOEGSEL)) {
+            $gescand = substr($gescand, strlen(self::QR_VOORVOEGSEL));
+        }
 
-        return str_starts_with($gescand, self::QR_VOORVOEGSEL) ? substr($gescand, strlen(self::QR_VOORVOEGSEL)) : $gescand;
+        if (! preg_match('/^(\d{1,18})\.(\d{1,18})\.([0-9a-f]{32})$/', $gescand, $m)) {
+            return null;
+        }
+
+        return [(int) $m[1], (int) $m[2], $m[3]];
     }
 }

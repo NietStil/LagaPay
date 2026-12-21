@@ -21,18 +21,23 @@ class TicketScanService {
     ) {}
 
     /**
-     * @param  string  $gescand  the QR content ("LAGAPAY-TICKET:{code}") or a typed code
+     * @param  string  $gescand  the rotating QR content ("LAGAPAY-TICKET:{id}.{stap}.{handtekening}", see GekochtTicket::qr())
      * @param  int|null  $evenementId  the evenement being scanned for: a ticket of another evenement is refused
      *
      * @throws TicketScanFout 404 unknown, 403 not my evenement, 422 other evenement, 409 already used
      */
     public function scan(Gebruiker $scanner, string $gescand, ?int $evenementId = null): array {
-        $gekocht = GekochtTicket::with(['ticket.evenement', 'gebruiker'])
-            ->where('code', GekochtTicket::codeUit($gescand))
-            ->first();
+        $qr = GekochtTicket::qrUit($gescand);
+        $gekocht = $qr ? GekochtTicket::with(['ticket.evenement', 'gebruiker'])->find($qr[0]) : null;
 
         if (! $gekocht) {
             throw new TicketScanFout('Ticket niet gevonden.', 404);
+        }
+
+        // A screenshot (older than ~30 s), an old static QR code or one from before the ticket was given to a friend.
+        // Checked before anything else, so without a valid code nothing about the ticket is told.
+        if (! $gekocht->qrKlopt($qr[1], $qr[2])) {
+            throw new TicketScanFout('Deze QR-code is verlopen of ongeldig. Laat het ticket opnieuw zien in de LagaPay-app.', 404);
         }
 
         $evenement = $gekocht->ticket->evenement;

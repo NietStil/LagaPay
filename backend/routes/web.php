@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\WachtwoordController;
 use App\Http\Controllers\Web\AccountController;
 use App\Http\Controllers\Web\AppLinksController;
 use App\Http\Controllers\Web\TicketsController;
+use App\Http\Middleware\AlleenVanuitKopen;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -12,13 +13,14 @@ use Inertia\Inertia;
 |--------------------------------------------------------------------------
 | Main domain (lagapay.test or localhost)
 |--------------------------------------------------------------------------
-| The public landing page and buying tickets without the app. The dashboard lives on organisator.*
+| The public landing page and buying tickets without the app (seeing them is app-only). The dashboard lives on organisator.*
 | (routes/organisator.php), the app's API on api.* (routes/api.php). Bound to the main host so these routes
 | don't also answer on the subdomains.
 */
 
 Route::domain(parse_url(config('app.url'), PHP_URL_HOST))->group(function () {
-    Route::get('/', fn () => Inertia::render('Landing'))->name('landing');
+    // The landing page links to the organisator dashboard's login (organisator.*).
+    Route::get('/', fn () => Inertia::render('Landing', ['organisatorUrl' => route('login')]))->name('landing');
 
     // Universal Links (iOS) / App Links (Android): proves to the phone that lagapay.nl/e/... etc. may open the app.
     Route::get('/.well-known/apple-app-site-association', [AppLinksController::class, 'apple'])->name('applinks.apple');
@@ -28,21 +30,21 @@ Route::domain(parse_url(config('app.url'), PHP_URL_HOST))->group(function () {
     // the app's and the dashboard's to their subdomain.
     Route::get('/auth/google/callback', [SocialiteController::class, 'forwardGoogleCallback'])->name('google.callback.forward');
 
-    // Accounts for buying tickets on the website (any gebruiker, the same accounts as in the app).
+    // Accounts for buying tickets on the website (any gebruiker, the same accounts as in the app). Only reachable
+    // from buying (AlleenVanuitKopen): the website is no place to just log in, my tickets live in the app.
     Route::middleware('guest')->group(function () {
-        Route::get('/auth/google', [SocialiteController::class, 'redirectToWebGoogle'])->name('web.google');
-        Route::get('/login', [AccountController::class, 'loginForm'])->name('web.login');
+        Route::get('/auth/google', [SocialiteController::class, 'redirectToWebGoogle'])->middleware(AlleenVanuitKopen::class)->name('web.google');
+        Route::get('/login', [AccountController::class, 'loginForm'])->middleware(AlleenVanuitKopen::class)->name('web.login');
         Route::post('/login', [AccountController::class, 'login'])->middleware('throttle:6,1')->name('web.login.perform');
         Route::get('/wachtwoord-vergeten', [WachtwoordController::class, 'wachtwoordVergeten'])->name('web.wachtwoord.vergeten');
         Route::post('/wachtwoord-vergeten', [WachtwoordController::class, 'wachtwoordVeranderenAanvraag'])->middleware('throttle:6,1')->name('web.wachtwoord.vergeten.perform');
         Route::get('/wachtwoord-veranderen/{token}', [WachtwoordController::class, 'wachtwoordVeranderen'])->name('web.wachtwoord.veranderen');
         Route::post('/wachtwoord-veranderen', [WachtwoordController::class, 'wachtwoordVeranderenOpslaan'])->middleware('throttle:6,1')->name('web.wachtwoord.veranderen.perform');
-        Route::get('/register', [AccountController::class, 'registerForm'])->name('web.register');
+        Route::get('/register', [AccountController::class, 'registerForm'])->middleware(AlleenVanuitKopen::class)->name('web.register');
         Route::post('/register', [AccountController::class, 'register'])->middleware('throttle:6,1')->name('web.register.perform');
     });
     Route::middleware('auth')->group(function () {
         Route::post('/logout', [AccountController::class, 'logout'])->name('web.logout');
-        Route::get('/mijn-tickets', [TicketsController::class, 'overzicht'])->name('web.mijn-tickets');
         Route::get('/account/verwijderen', [AccountController::class, 'verwijderForm'])->name('web.account.verwijderen');
         Route::delete('/account', [AccountController::class, 'verwijder'])->middleware('throttle:6,1')->name('web.account.verwijder');
     });
@@ -55,7 +57,9 @@ Route::domain(parse_url(config('app.url'), PHP_URL_HOST))->group(function () {
         Route::middleware('auth')->group(function () {
             Route::get('/tickets', [TicketsController::class, 'tickets'])->name('web.tickets');
             Route::post('/tickets', [TicketsController::class, 'kopen'])->middleware('throttle:20,1')->name('web.tickets.kopen');
-            Route::get('/mijn-tickets', [TicketsController::class, 'mijnTickets'])->name('web.evenement.mijn-tickets');
         });
     });
+
+    // After buying I'm logged out and land here: the tickets (QR codes) are only in the app, never on the website.
+    Route::get('/bedankt', [TicketsController::class, 'bedankt'])->name('web.bedankt');
 });

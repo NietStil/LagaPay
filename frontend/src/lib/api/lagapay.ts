@@ -1,6 +1,7 @@
 // Typed LagaPay API calls. Endpoint contract: app-design/API.md.
 
 import apiClient from '@/lib/api/client';
+import { zetServerTijd } from '@/lib/ticket-qr';
 import type {
   AfrekenResultaat,
   EvenementBasis,
@@ -164,15 +165,17 @@ export async function haalMuntenOp(code: string): Promise<MuntenLinkResultaat> {
   return res.data;
 }
 
-/** My bought tickets of this evenement, each with its QR code. */
 /** Development only (backend lagapay.is_local): scans one of my tickets as if at the entrance. */
 export async function devScanTicket(evenementId: number | string, ticketId: number): Promise<EvenementMijnTickets> {
   const res = await apiClient.post(`/evenementen/${evenementId}/mijn-tickets/${ticketId}/dev-scan`);
+  zetServerTijd(res.data?.server_tijd);
   return res.data;
 }
 
+/** My bought tickets of this evenement, each with the sleutel for its rotating QR code (`lib/ticket-qr.ts`). */
 export async function getMijnEvenementTickets(evenementId: number | string): Promise<EvenementMijnTickets> {
   const res = await apiClient.get(`/evenementen/${evenementId}/mijn-tickets`);
+  zetServerTijd(res.data?.server_tijd);
   return res.data;
 }
 

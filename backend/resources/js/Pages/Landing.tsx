@@ -16,13 +16,18 @@ const STAPPEN = [
     },
 ];
 
+interface LandingProps {
+    /** Login of the organisator dashboard (organisator.*). */
+    organisatorUrl: string;
+}
+
 /** Public landing page on the main domain. */
-export default function Landing() {
+export default function Landing({ organisatorUrl }: LandingProps) {
     return (
         <div className="min-h-screen bg-zinc-950 flex flex-col font-sans text-zinc-100 selection:bg-purple-900 selection:text-white">
             <Head title="Betalen op evenementen" />
 
-            <WebHeader />
+            <WebHeader organisatorUrl={organisatorUrl} />
 
             <main className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-16">
                 <div className="text-center max-w-2xl">

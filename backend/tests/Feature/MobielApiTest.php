@@ -728,7 +728,8 @@ class MobielApiTest extends TestCase
             ->assertJsonMissingPath('tickets.0.deel_link')
             ->assertJsonPath('weggegeven', []);
         [$dagId, , $vipId] = array_column($mijn->json('tickets'), 'id');
-        $oudeVipCode = $mijn->json('tickets.2.code');
+        $oudeVipCode = DB::table('gebruiker_ticket')->where('id', $vipId)->value('code');
+        $oudeVipQr = $this->ticketQr($mijn->json('tickets.2'));
 
         // A link is only returned when it's made (for the message); only its hash is stored.
         $response = $this->postJson($this->url("/evenementen/{$evenement->id}/mijn-tickets/{$vipId}/delen"))->assertOk();
@@ -776,8 +777,11 @@ class MobielApiTest extends TestCase
             ->assertJsonPath('tickets.0.gekregen_van', 'Lisa')
             ->assertJsonPath('tickets.0.kan_delen', true)
             ->json('tickets.0');
-        $this->assertNotSame($oudeVipCode, $noorsVip['code']);
+        $this->assertNotSame($mijn->json('tickets.2.qr_sleutel'), $noorsVip['qr_sleutel']);
         $this->assertSame(0, DB::table('gebruiker_ticket')->where('code', $oudeVipCode)->count());
+        // The QR code Lisa's phone still makes from her old sleutel no longer matches: refused before anything else (404).
+        $this->postJson($this->url('/tickets/scan'), ['code' => $oudeVipQr])->assertNotFound();
+        $this->postJson($this->url('/tickets/scan'), ['code' => $this->ticketQr($noorsVip)])->assertForbidden();
         $this->assertNull(DB::table('gebruiker_ticket')->where('id', $vipId)->value('deel_link_id'));
         $this->assertNotNull(Link::vind(Link::TICKET, $vipLink)->gebruikt_op);
 
@@ -978,9 +982,14 @@ class MobielApiTest extends TestCase
             ->assertJsonPath('tickets.0.gebruikt_op', null)
             ->assertJsonPath('deelname.heeft_ticket', true);
         $eerste = $response->json('tickets.0');
-        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{20}$/', $eerste['code']);
-        $this->assertSame('LAGAPAY-TICKET:' . $eerste['code'], $eerste['qr']);
+        // No plain code or static QR code: only the sleutel the app draws the rotating QR code with.
+        $this->assertArrayNotHasKey('code', $eerste);
+        $this->assertArrayNotHasKey('qr', $eerste);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $eerste['qr_sleutel']);
+        $this->assertSame(15, $eerste['qr_stap']);
+        $this->assertEqualsWithDelta(now()->getTimestamp(), $response->json('server_tijd'), 5);
         $this->assertSame(0, DB::table('gebruiker_ticket')->whereNull('code')->count());
+        $eerste['qr'] = $this->ticketQr($eerste);
 
         // Others can't see my tickets.
         Sanctum::actingAs(Gebruiker::factory()->create());
@@ -993,12 +1002,24 @@ class MobielApiTest extends TestCase
 
         Sanctum::actingAs($organisator);
         $this->postJson($this->url('/tickets/scan'), ['code' => 'LAGAPAY-TICKET:bestaatniet'])->assertNotFound();
+        // The old static QR code (the plain code) no longer works, nor a wrong signature.
+        $code = DB::table('gebruiker_ticket')->where('id', $eerste['id'])->value('code');
+        $this->postJson($this->url('/tickets/scan'), ['code' => 'LAGAPAY-TICKET:' . $code])->assertNotFound();
+        $this->postJson($this->url('/tickets/scan'), ['code' => $code])->assertNotFound();
+        $this->postJson($this->url('/tickets/scan'), ['code' => $this->ticketQr(['qr_sleutel' => str_repeat('0', 64)] + $eerste)])
+            ->assertNotFound()
+            ->assertJsonMissingPath('ticket');
+        // A screenshot: a code from a minute ago is expired, one from 15 s ago (clock drift) still works.
+        $this->postJson($this->url('/tickets/scan'), ['code' => $this->ticketQr($eerste, -4)])
+            ->assertNotFound()
+            ->assertJsonPath('message', 'Deze QR-code is verlopen of ongeldig. Laat het ticket opnieuw zien in de LagaPay-app.');
+        $this->postJson($this->url('/tickets/scan'), ['code' => $this->ticketQr($eerste, 4)])->assertNotFound();
         $this->postJson($this->url('/tickets/scan'), ['code' => $eerste['qr'], 'evenement_id' => $evenement->id + 1000])
             ->assertStatus(422)
             ->assertJsonPath('message', "Dit ticket is voor {$evenement->naam}.")
             ->assertJsonPath('ticket.gebruikt', false);
 
-        $this->postJson($this->url('/tickets/scan'), ['code' => $eerste['qr'], 'evenement_id' => $evenement->id])
+        $this->postJson($this->url('/tickets/scan'), ['code' => $this->ticketQr($eerste, -1), 'evenement_id' => $evenement->id])
             ->assertOk()
             ->assertJsonPath('ticket.id', $eerste['id'])
             ->assertJsonPath('ticket.naam', 'Dagticket')
@@ -1010,19 +1031,19 @@ class MobielApiTest extends TestCase
         $this->assertDatabaseHas('gebruiker_evenement', ['gebruiker_id' => $ik->id, 'evenement_id' => $evenement->id, 'geblokkeerd' => false]);
         $this->assertSame(10, (int) DB::table('munten')->where('gebruiker_id', $ik->id)->where('evenement_id', $evenement->id)->sum('hoeveelheid'));
 
-        // Scanning it again: already used. A typed code (without the prefix) works too.
-        $this->postJson($this->url('/tickets/scan'), ['code' => $eerste['code']])
+        // Scanning it again: already used. The QR content without the prefix works too.
+        $this->postJson($this->url('/tickets/scan'), ['code' => substr($eerste['qr'], strlen('LAGAPAY-TICKET:'))])
             ->assertStatus(409)
             ->assertJsonPath('message', 'Dit ticket is al gebruikt.')
             ->assertJsonPath('ticket.gebruikt', true);
 
         // An admin may not scan someone else's evenement either.
         Sanctum::actingAs(Gebruiker::factory()->create(['rol' => 'admin']));
-        $this->postJson($this->url('/tickets/scan'), ['code' => $response->json('tickets.1.code')])->assertForbidden();
+        $this->postJson($this->url('/tickets/scan'), ['code' => $this->ticketQr($response->json('tickets.1'))])->assertForbidden();
         $this->assertSame(10, (int) DB::table('munten')->where('gebruiker_id', $ik->id)->where('evenement_id', $evenement->id)->sum('hoeveelheid'));
 
         Sanctum::actingAs($organisator);
-        $this->postJson($this->url('/tickets/scan'), ['code' => $response->json('tickets.1.code')])->assertOk();
+        $this->postJson($this->url('/tickets/scan'), ['code' => $this->ticketQr($response->json('tickets.1'))])->assertOk();
         // The second Dagticket pays out to its holder when it is scanned.
         $this->assertSame(20, (int) DB::table('munten')->where('gebruiker_id', $ik->id)->where('evenement_id', $evenement->id)->sum('hoeveelheid'));
 
@@ -1285,6 +1306,18 @@ class MobielApiTest extends TestCase
     private function haalTicketOp(string $code): \Illuminate\Testing\TestResponse
     {
         return $this->postJson($this->url('/ticket-uitnodigingen/accepteren'), ['code' => $code]);
+    }
+
+    /**
+     * The rotating QR code the app would draw for this ticket (from the mijn-tickets JSON), `stappen` steps of 15 s
+     * away from now. Written out on purpose instead of GekochtTicket::qr(): this is the contract with the app
+     * (frontend/src/lib/ticket-qr.ts).
+     */
+    private function ticketQr(array $ticket, int $stappen = 0): string
+    {
+        $stap = intdiv(now()->getTimestamp(), 15) + $stappen;
+
+        return "LAGAPAY-TICKET:{$ticket['id']}.{$stap}." . substr(hash_hmac('sha256', "{$ticket['id']}.{$stap}", $ticket['qr_sleutel']), 0, 32);
     }
 
     private function url(string $pad): string

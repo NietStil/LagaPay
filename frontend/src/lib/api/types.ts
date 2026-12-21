@@ -177,9 +177,13 @@ export interface TicketBestelregel {
 /** One bought ticket with its QR code. */
 export interface TicketQr {
   id: number;
-  code: string;
-  /** QR content: "LAGAPAY-TICKET:{code}". */
-  qr: string;
+  /**
+   * Secret the app draws the rotating QR code with (`lib/ticket-qr.ts`), offline. Never shown; it changes when the
+   * ticket is given to a friend. There is no static code or QR content any more: a screenshot would work forever.
+   */
+  qr_sleutel: string;
+  /** Seconds one QR code is valid (backend GekochtTicket::QR_STAP). */
+  qr_stap: number;
   naam: string;
   prijs: string;
   munten: number | null;
@@ -208,6 +212,8 @@ export interface EvenementMijnTickets {
   /** My tickets that friends claimed, oldest first. */
   weggegeven: TicketWeggegeven[];
   deelname: Deelname;
+  /** Server unix time (seconds) when this was sent, to correct a phone clock that is off. */
+  server_tijd: number;
 }
 
 /**

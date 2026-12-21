@@ -57,11 +57,15 @@ export function parseLagaPayLink(data: string): LagaPayLink | null {
 /** Prefix of the QR content on a ticket (backend GekochtTicket::QR_VOORVOEGSEL). */
 export const TICKET_QR_VOORVOEGSEL = 'LAGAPAY-TICKET:';
 
-const TICKET_CODE = /^[A-Za-z0-9_-]{20}$/;
+/** The rotating QR content after the prefix: "{id}.{stap}.{handtekening}" (see lib/ticket-qr.ts). */
+const TICKET_QR = /^\d{1,18}\.\d{1,18}\.[0-9a-f]{32}$/;
 
-/** The ticket code in a scanned ticket QR code ("LAGAPAY-TICKET:{code}") or a bare 20 character code, else null. */
+/**
+ * The rotating ticket QR content to send to the backend ("LAGAPAY-TICKET:{id}.{stap}.{handtekening}"), or null when
+ * the scanned QR code isn't a ticket. The old static codes are no longer accepted by the backend.
+ */
 export function ticketCodeUit(data: string): string | null {
   const invoer = data.trim();
-  const code = invoer.startsWith(TICKET_QR_VOORVOEGSEL) ? invoer.slice(TICKET_QR_VOORVOEGSEL.length) : invoer;
-  return TICKET_CODE.test(code) ? code : null;
+  const rest = invoer.startsWith(TICKET_QR_VOORVOEGSEL) ? invoer.slice(TICKET_QR_VOORVOEGSEL.length) : invoer;
+  return TICKET_QR.test(rest) ? TICKET_QR_VOORVOEGSEL + rest : null;
 }

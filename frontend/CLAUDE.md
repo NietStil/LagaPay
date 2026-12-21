@@ -50,7 +50,7 @@ src/
     evenement/[id]/_layout.tsx  Stack for one evenement (no headers)
     evenement/[id]/index.tsx    Overzicht persoonlijk (open/gesloten)  ⇄  groep.tsx (Groep)
     evenement/[id]/koppelen.tsx Kaart koppelen ?soort=persoonlijk|groep (NFC scan design, no NFC yet) · opwaarderen.tsx ?voor=persoonlijk|groep
-    evenement/[id]/transacties.tsx, tickets.tsx (Tickets kopen), mijn-tickets.tsx (swipeable ticket QR codes)
+    evenement/[id]/transacties.tsx, tickets.tsx (Tickets kopen), mijn-tickets.tsx (swipeable rotating ticket QR codes, made offline by lib/ticket-qr.ts)
   components/lagapay/           Shared LagaPay UI, import from '@/components/lagapay' (index.ts barrel):
                                 Screen, ScreenHeader, TabTitle, BackButton, Icon, Card, ListRow, IconBox, Tile,
                                 InfoNote, HeroCard, Button/HeroButton, Pill/StatusPill, SegmentedTabs/EvenementTabs,

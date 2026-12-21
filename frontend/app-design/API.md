@@ -40,8 +40,11 @@ Until Mollie exists, opwaarderen and tickets kopen are **test betalingen**: book
   - Status: `inactief` when `actief = false`; otherwise `verlopen` when the kaart is tijdelijk and its evenement is gesloten; otherwise `actief`.
   - Never expose the full `uid`; only `uid_laatste4` (last 4 chars, uppercase).
 - **Ticket status**: `geldig` when the evenement is open, `verlopen` when gesloten.
-- **Gekochte tickets**: every `gebruiker_ticket` row is one bought ticket with its own `code` (20 nanoid characters) for its QR code
-  (QR content `LAGAPAY-TICKET:{code}`). Scanning at the entrance sets `gebruikt` and `gebruikt_op`. Rows added without a code
+- **Gekochte tickets**: every `gebruiker_ticket` row is one bought ticket with its own secret `code` (20 nanoid characters, never
+  sent to the app). Its QR code rotates every 15 s and is made on the phone (`lib/ticket-qr.ts`, backend `GekochtTicket::qr()`):
+  `LAGAPAY-TICKET:{id}.{stap}.{handtekening}`, `stap` = floor(unix time / 15), `handtekening` = first 32 hex of
+  HMAC-SHA256(`"{id}.{stap}"`, key `qr_sleutel`). The scan accepts the current step ±1; a new holder (ticket link) gets a new
+  `code`, so the giver's `qr_sleutel` stops working. Scanning at the entrance sets `gebruikt` and `gebruikt_op`. Rows added without a code
   (seeders, `attach()`) get one when their owner opens `mijn-tickets`.
 - **Links** (`links` table): every shared link has one row (`soort`: evenement, groep, terminal, ticket, munten; `created_at`,
   `verloopt_op`, `gebruikt_op`, `ingetrokken_op`) and the owning row points to it (`evenementen.link_id`, `evenementen.terminal_link_id`,
@@ -255,8 +258,9 @@ Body line: `{ id: number; aantal: number }`.
 {
   evenement: EvenementBasis;
   tickets: {
-    id: number; code: string;
-    qr: string;                  // QR content: "LAGAPAY-TICKET:{code}"
+    id: number;
+    qr_sleutel: string;          // key for the rotating QR code (see Gekochte tickets); never show it
+    qr_stap: number;             // seconds per QR code (15)
     naam: string; prijs: string; munten: number | null;
     gebruikt: boolean; gebruikt_op: string | null;
     kan_delen: boolean;          // unused and evenement open: POST .../mijn-tickets/{id}/delen makes a link (never shown again)
@@ -269,6 +273,7 @@ Body line: `{ id: number; aantal: number }`.
     datum: string;               // when they claimed it
   }[];
   deelname: Deelname;
+  server_tijd: number;           // unix seconds, so the app can correct a phone clock that is off
 }
 ```
 Same access as the tickets (ticket holders, and whoever gave one away, are allowed).

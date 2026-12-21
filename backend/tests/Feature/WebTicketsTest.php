@@ -81,6 +81,18 @@ class WebTicketsTest extends TestCase
         $this->get($this->url('/login'))->assertRedirect(route('landing'));
     }
 
+    public function test_zomaar_inloggen_op_de_website_kan_niet(): void
+    {
+        // Not on the way to buying: login, register and Google all send me home.
+        $this->get($this->url('/login'))->assertRedirect(route('landing'));
+        $this->get($this->url('/register'))->assertRedirect(route('landing'));
+        $this->get($this->url('/auth/google'))->assertRedirect(route('landing'));
+
+        // There's no "my tickets" on the website any more, and no thank-you page without buying.
+        $this->get($this->url('/mijn-tickets'))->assertNotFound();
+        $this->get($this->url('/bedankt'))->assertRedirect(route('landing'));
+    }
+
     public function test_verkeerd_wachtwoord_geeft_dezelfde_melding_als_in_de_app(): void
     {
         Gebruiker::factory()->create(['email' => 'koper@example.com']);
@@ -94,12 +106,15 @@ class WebTicketsTest extends TestCase
 
     public function test_registreren_op_de_website(): void
     {
+        $this->evenement('WEB-REGISTER-01');
+        $this->get($this->url('/e/WEB-REGISTER-01/tickets'));
+
         $this->post($this->url('/register'), [
             'voornaam'   => 'Sam',
             'achternaam' => 'Jansen',
             'email'      => ' Sam@Example.com',
             'wachtwoord' => 'geheim123',
-        ])->assertRedirect(route('landing'));
+        ])->assertRedirect(route('web.tickets', 'WEB-REGISTER-01'));
 
         $sam = Gebruiker::where('email', 'sam@example.com')->firstOrFail();
         $this->assertAuthenticatedAs($sam);
@@ -114,6 +129,9 @@ class WebTicketsTest extends TestCase
 
     public function test_inloggen_en_registreren_bieden_google_aan(): void
     {
+        $this->evenement('WEB-GOOGLEAAN-1');
+        $this->get($this->url('/e/WEB-GOOGLEAAN-1/tickets'));
+
         $this->get($this->url('/login'))
             ->assertInertia(fn (Assert $page) => $page->component('Auth/Login')->where('googleUrl', route('web.google')));
         $this->get($this->url('/register'))
@@ -122,7 +140,7 @@ class WebTicketsTest extends TestCase
         // Registering with a tussenvoegsel, like the app's register screen.
         $this->post($this->url('/register'), [
             'voornaam' => 'Daan', 'tussenvoegsels' => 'van', 'achternaam' => 'Dijk', 'email' => 'daan@example.com', 'wachtwoord' => 'geheim123',
-        ])->assertRedirect(route('landing'));
+        ])->assertRedirect(route('web.tickets', 'WEB-GOOGLEAAN-1'));
         $this->assertSame('van', Gebruiker::where('email', 'daan@example.com')->value('tussenvoegsels'));
     }
 
@@ -192,7 +210,7 @@ class WebTicketsTest extends TestCase
                 ->where('tickets.1.beschikbaar', 1)
                 ->missing('mijnTickets')
                 ->where('kopenUrl', route('web.tickets.kopen', 'WEB-KOPEN-00001'))
-                ->where('mijnTicketsUrl', route('web.evenement.mijn-tickets', 'WEB-KOPEN-00001')));
+                ->missing('mijnTicketsUrl'));
         $this->assertTrue(DB::table('bekeken_evenementen')->where('gebruiker_id', $ik->id)->where('evenement_id', $evenement->id)->exists());
 
         $kopen = $this->url('/e/WEB-KOPEN-00001/tickets');
@@ -205,59 +223,31 @@ class WebTicketsTest extends TestCase
             ->assertSessionHasErrors(['tickets' => 'Er zijn nog maar 1 tickets van VIP beschikbaar.']);
         $this->assertSame(0, DB::table('gebruiker_ticket')->count());
 
-        // Bought: on to my tickets (a separate page), with how many I just bought.
-        $this->followingRedirects()
-            ->post($kopen, ['tickets' => [['id' => $dag->id, 'aantal' => 2], ['id' => $vip->id, 'aantal' => 1]]])
+        // Bought: logged out and thanked, pointing to the app. No QR codes on the website.
+        $this->post($kopen, ['tickets' => [['id' => $dag->id, 'aantal' => 2], ['id' => $vip->id, 'aantal' => 1]]])
+            ->assertRedirect(route('web.bedankt'));
+        $this->assertGuest();
+
+        $this->get($this->url('/bedankt'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Web/EvenementMijnTickets')
-                ->where('gekocht', 3)
-                // My tickets with QR codes; the link to give one to a friend is made in the app (never stored or shown here).
-                ->has('tickets', 3)
-                ->where('tickets.0.qr', fn ($qr) => str_ends_with($qr, DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->orderBy('id')->value('code')))
-                ->where('tickets.0.kan_delen', true)
-                ->missing('tickets.0.deel_link')
-                ->where('weggegeven', [])
-                ->where('deelname.heeft_ticket', true)
-                ->where('ticketsUrl', route('web.tickets', 'WEB-KOPEN-00001')));
+                ->component('Web/Bedankt')
+                ->where('evenement', $evenement->naam)
+                ->where('aantal', 3)
+                ->where('appLink', 'lagapay://e/WEB-KOPEN-00001'));
 
         $this->assertSame(3, DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->count());
-        $this->assertSame(0, DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->whereNotNull('deel_link_id')->count());
 
-        // The "just bought" message is only shown once.
-        $this->get($this->url('/e/WEB-KOPEN-00001/mijn-tickets'))->assertInertia(fn (Assert $page) => $page->where('gekocht', null));
+        // The thank-you page is only shown once; the old my-tickets page is gone.
+        $this->get($this->url('/bedankt'))->assertRedirect(route('landing'));
+        $this->get($this->url('/e/WEB-KOPEN-00001/mijn-tickets'))->assertNotFound();
 
-        // The buying page now shows the VIP uitverkocht and how many I have.
-        $this->get($this->url('/e/WEB-KOPEN-00001/tickets'))
+        // Coming back to buy more means logging in again; the buying page then shows the VIP uitverkocht and how many I have.
+        $this->get($kopen)->assertRedirect(route('web.login'));
+        $this->actingAs($ik)->get($kopen)
             ->assertInertia(fn (Assert $page) => $page
                 ->where('tickets.0.aantal_gekocht', 2)
                 ->where('tickets.1.beschikbaar', 0));
-    }
-
-    public function test_mijn_tickets_overzicht_linkt_per_evenement_naar_de_tickets(): void
-    {
-        $this->get($this->url('/mijn-tickets'))->assertRedirect(route('web.login'));
-
-        $evenement = $this->evenement('WEB-OVERZICHT-1', ['naam' => 'Festival']);
-        $this->evenement('WEB-OVERZICHT-2', ['naam' => 'Alleen bekeken']);
-        $dag = $this->ticket($evenement, 25, 'Dag');
-        $ik = Gebruiker::factory()->create();
-        $this->actingAs($ik);
-
-        $this->get($this->url('/e/WEB-OVERZICHT-1/tickets'));
-        $this->get($this->url('/e/WEB-OVERZICHT-2/tickets'));
-        $this->post($this->url('/e/WEB-OVERZICHT-1/tickets'), ['tickets' => [['id' => $dag->id, 'aantal' => 2]]]);
-
-        $this->get($this->url('/mijn-tickets'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Web/MijnTickets')
-                ->has('gekocht', 1)
-                ->where('gekocht.0.evenement.naam', 'Festival')
-                ->where('gekocht.0.aantal', 2)
-                ->where('gekocht.0.url', route('web.evenement.mijn-tickets', 'WEB-OVERZICHT-1'))
-                ->has('recent_bekeken', 1)
-                ->where('recent_bekeken.0.url', route('web.tickets', 'WEB-OVERZICHT-2')));
     }
 
     public function test_zonder_de_link_te_openen_of_geblokkeerd_geen_tickets(): void
@@ -268,9 +258,7 @@ class WebTicketsTest extends TestCase
         $this->actingAs($ik);
 
         // Buying straight away, without opening the tickets page first: same 404 as the app's EvenementZichtbaar.
-        // My tickets page follows the same rule.
         $this->post($this->url('/e/WEB-TOEGANG-001/tickets'), ['tickets' => [['id' => $dag->id, 'aantal' => 1]]])->assertNotFound();
-        $this->get($this->url('/e/WEB-TOEGANG-001/mijn-tickets'))->assertNotFound();
 
         DB::table('gebruiker_evenement')->insert([
             'gebruiker_id' => $ik->id, 'evenement_id' => $evenement->id, 'geblokkeerd' => true, 'created_at' => now(), 'updated_at' => now(),

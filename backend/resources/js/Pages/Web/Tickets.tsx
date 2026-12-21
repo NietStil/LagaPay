@@ -27,8 +27,6 @@ interface TicketsProps {
     /** null: the evenement has no tickets. */
     tickets?: TicketTeKoop[] | null;
     kopenUrl?: string;
-    /** My tickets of this evenement with the QR codes (a separate page; buying ends there). */
-    mijnTicketsUrl?: string;
 }
 
 // Same limits as the app (and TicketsKopenRequest): at most 10 of a type per order.
@@ -38,7 +36,7 @@ const maxVoor = (t: TicketTeKoop) => Math.min(MAX_PER_SOORT, t.beschikbaar ?? MA
 
 /**
  * Buying tickets on the website: the web version of the app's tickets screen (frontend/src/app/evenement/[id]/tickets.tsx),
- * with the same bestelling (aantal per type). After Afrekenen the server sends me on to my tickets.
+ * with the same bestelling (aantal per type). After Afrekenen I'm logged out and thanked; the tickets are in the app.
  */
 export default function Tickets(props: TicketsProps) {
     const { evenement, geweigerd, appLink } = props;
@@ -57,7 +55,7 @@ export default function Tickets(props: TicketsProps) {
     return <TicketsKopen {...props} appLink={appLink} />;
 }
 
-function TicketsKopen({ evenement, deelname, tickets, kopenUrl, mijnTicketsUrl, appLink }: TicketsProps) {
+function TicketsKopen({ evenement, deelname, tickets, kopenUrl, appLink }: TicketsProps) {
     const { errors } = usePage().props as { errors: Record<string, string> };
     const fout = Object.values(errors ?? {})[0];
     const [bezig, setBezig] = useState(false);
@@ -85,7 +83,7 @@ function TicketsKopen({ evenement, deelname, tickets, kopenUrl, mijnTicketsUrl, 
     const afrekenen = () => {
         if (!kopenUrl || aantalGekozen === 0) return;
         setBezig(true);
-        // Bought: the server redirects to my tickets. On an error it comes back here.
+        // Bought: the server logs me out and redirects to the thank-you page. On an error it comes back here.
         router.post(kopenUrl, { tickets: bestelling }, {
             preserveScroll: true,
             // E.g. sold out meanwhile: the page reloads with the numbers left, so start from those again.
@@ -99,19 +97,10 @@ function TicketsKopen({ evenement, deelname, tickets, kopenUrl, mijnTicketsUrl, 
             <div className="space-y-8">
                 <EvenementKop evenement={evenement} />
 
-                {inBezit > 0 && mijnTicketsUrl && (
-                    <a
-                        href={mijnTicketsUrl}
-                        className="flex items-center justify-between gap-4 rounded-2xl border border-zinc-800 bg-zinc-900 p-4 transition-colors hover:border-zinc-700"
-                    >
-                        <div>
-                            <p className="font-semibold text-white">Mijn tickets</p>
-                            <p className="mt-0.5 text-sm text-zinc-400">
-                                {inBezit} {inBezit === 1 ? 'ticket' : 'tickets'} · bekijk de QR-codes
-                            </p>
-                        </div>
-                        <span className="text-xl text-zinc-500" aria-hidden="true">›</span>
-                    </a>
+                {inBezit > 0 && (
+                    <Melding>
+                        Je hebt al {inBezit} {inBezit === 1 ? 'ticket' : 'tickets'} voor dit evenement. Je vindt ze in de LagaPay-app.
+                    </Melding>
                 )}
 
                 {fout ? <Melding soort="fout">{fout}</Melding> : null}

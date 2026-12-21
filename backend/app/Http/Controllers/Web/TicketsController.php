@@ -14,10 +14,12 @@ use App\Services\Mobiel\ToegangService;
 use App\Services\Mobiel\Weergave;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 
 /**
- * Buying tickets on the website, for people without the app. Uses the same services as the app's API
+ * Buying tickets on the website, for people without the app. Only buying: the bought tickets (QR codes) are
+ * only shown in the app, and the session ends right after buying (see kopen()). Uses the same services as the app's API
  * (DeelnameService::bekijk, TicketOverzichtService, BetaalService::koopTickets), so the rules, prices,
  * capaciteit and the tickets bought are exactly the same; only the answer is a page instead of JSON.
  */
@@ -44,7 +46,7 @@ class TicketsController extends Controller
         ]);
     }
 
-    /** Like opening the link in the app: remembers the view, then the tickets screen and my tickets with QR codes. */
+    /** Like opening the link in the app: remembers the view, then the tickets screen (buying only, no QR codes). */
     public function tickets(Request $request, string $code)
     {
         $gebruiker = $request->user();
@@ -76,50 +78,6 @@ class TicketsController extends Controller
             'tickets'        => $tekoop['tickets'] ?? null,
             'appLink'        => $appLink,
             'kopenUrl'       => route('web.tickets.kopen', $code),
-            'mijnTicketsUrl' => route('web.evenement.mijn-tickets', $code),
-        ]);
-    }
-
-    /** My tickets of one evenement with their QR codes (the app's evenement/[id]/mijn-tickets screen). */
-    public function mijnTickets(Request $request, string $code)
-    {
-        $evenement = $this->zichtbaarEvenement($request, $code);
-        $mijn = $this->ticketOverzicht->mijnEvenementTickets($request->user(), $evenement);
-
-        return Inertia::render('Web/EvenementMijnTickets', [
-            'evenement'   => $mijn['evenement'],
-            'deelname'    => $mijn['deelname'],
-            'tickets'     => $mijn['tickets'],
-            'weggegeven'  => $mijn['weggegeven'],
-            'appLink'     => config('lagapay.app_scheme') . '://e/' . $code,
-            'ticketsUrl'  => route('web.tickets', $code),
-            // How many I just bought (flashed by kopen()).
-            'gekocht'     => $request->session()->get('gekocht'),
-        ]);
-    }
-
-    /** All my tickets, per evenement: the app's Tickets tab (TicketOverzichtService::mijnTickets) on the website. */
-    public function overzicht(Request $request)
-    {
-        $overzicht = $this->ticketOverzicht->mijnTickets($request->user());
-
-        // The website links by evenement code (/e/{code}/tickets), the app's data only has ids.
-        $ids = array_merge(
-            array_map(fn (array $kaart) => $kaart['evenement']['id'], $overzicht['gekocht']),
-            array_column($overzicht['recent_bekeken'], 'id'),
-        );
-        $codes = Evenement::whereIn('id', $ids)->get()->pluck('code', 'id');
-
-        return Inertia::render('Web/MijnTickets', [
-            // Evenementen with tickets open my tickets, the ones I only looked at open buying.
-            'gekocht'        => array_map(
-                fn (array $kaart) => $kaart + ['url' => route('web.evenement.mijn-tickets', $codes[$kaart['evenement']['id']])],
-                $overzicht['gekocht'],
-            ),
-            'recent_bekeken' => array_map(
-                fn (array $evenement) => $evenement + ['url' => route('web.tickets', $codes[$evenement['id']])],
-                $overzicht['recent_bekeken'],
-            ),
         ]);
     }
 
@@ -136,10 +94,34 @@ class TicketsController extends Controller
             return back()->withErrors(['tickets' => $e->getMessage()]);
         }
 
-        // Bought: straight to my tickets with the QR codes, like the app does.
-        return redirect()
-            ->route('web.evenement.mijn-tickets', $code)
-            ->with('gekocht', array_sum(array_column($bestelling, 'aantal')));
+        // Bought: the session ends here and I land on the thank-you page. The tickets (QR codes) are never
+        // shown on the website, only in the app, so people get the app to get in.
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('web.bedankt')->with('bedankt', [
+            'evenement' => $evenement->naam,
+            'code'      => $code,
+            'aantal'    => array_sum(array_column($bestelling, 'aantal')),
+        ]);
+    }
+
+    /** Thanks for buying: points to the app, where the tickets are. Only right after kopen(), otherwise home. */
+    public function bedankt(Request $request)
+    {
+        $bedankt = $request->session()->get('bedankt');
+
+        if (! is_array($bedankt)) {
+            return redirect()->route('landing');
+        }
+
+        return Inertia::render('Web/Bedankt', [
+            'evenement'      => $bedankt['evenement'],
+            'aantal'         => $bedankt['aantal'],
+            'appLink'        => config('lagapay.app_scheme') . '://e/' . $bedankt['code'],
+            'androidPackage' => config('lagapay.android_package'),
+        ]);
     }
 
     /**

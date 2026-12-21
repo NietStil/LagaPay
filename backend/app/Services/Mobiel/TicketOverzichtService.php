@@ -139,7 +139,7 @@ class TicketOverzichtService {
         ];
     }
 
-    /** My bought tickets of this evenement, each with its QR code (the swipeable "Mijn tickets" screen). */
+    /** My bought tickets of this evenement, each with what the app needs for its rotating QR code (the swipeable "Mijn tickets" screen). */
     public function mijnEvenementTickets(Gebruiker $gebruiker, Evenement $evenement): array {
         $this->zorgVoorCodes($gebruiker->id);
 
@@ -155,8 +155,10 @@ class TicketOverzichtService {
             ->get()
             ->map(fn (GekochtTicket $gekocht) => [
                 'id'           => $gekocht->id,
-                'code'         => $gekocht->code,
-                'qr'           => $gekocht->qr(),
+                // The app draws the rotating QR code from these itself, offline (see GekochtTicket::qr()).
+                // Neither the plain code nor a static QR code is sent: a screenshot would work forever.
+                'qr_sleutel'   => $gekocht->qrSleutel(),
+                'qr_stap'      => GekochtTicket::QR_STAP,
                 'naam'         => $gekocht->ticket->naam,
                 'prijs'        => $this->weergave->geld($gekocht->ticket->prijs),
                 'munten'       => $gekocht->ticket->munten,
@@ -176,6 +178,8 @@ class TicketOverzichtService {
             'tickets'     => $tickets,
             'weggegeven'  => $this->weggegeven($gebruiker, $evenement),
             'deelname'    => $this->deelname->deelname($gebruiker, $evenement),
+            // Unix time here, so the app can correct a phone clock that is off when it makes the QR codes.
+            'server_tijd' => now()->getTimestamp(),
         ];
     }
 

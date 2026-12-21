@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
  * (and /g/, /t/, /m/, /k/) opens the app instead of the website (Universal Links on iOS, App Links on Android).
  * Built from config/lagapay.php, so each environment can have its own app IDs; 404 until they are set.
  *
- * Only /e/{code} itself goes to the app: /e/{code}/tickets and /e/{code}/mijn-tickets are website pages.
+ * Only /e/{code} itself goes to the app: /e/{code}/tickets (buying) is a website page.
  * Keep these paths in step with android.intentFilters in frontend/app.json and with the app's routes.
  */
 class AppLinksController extends Controller
