@@ -15,7 +15,8 @@ class Gebruiker extends Authenticatable
 
     protected $table = 'gebruikers';
 
-    public $timestamps = false;
+    /** created_at (Lid sinds, new gebruikers in Beheer) and updated_at. Accounts made before this have no created_at. */
+    public $timestamps = true;
 
     protected $fillable = [
         'voornaam',
@@ -30,6 +31,8 @@ class Gebruiker extends Authenticatable
         'wachtwoord',
     ];
 
+    public const ROLLEN = ['gebruiker', 'organizator', 'admin'];
+
     public function getAuthPassword()
     {
         return $this->wachtwoord;
@@ -39,6 +42,24 @@ class Gebruiker extends Authenticatable
     public function heeftWebToegang(): bool
     {
         return in_array($this->rol, ['organizator', 'admin'], true);
+    }
+
+    /** Only admins may open the beheer pages (/beheer) and every evenement in the dashboard. */
+    public function isAdmin(): bool
+    {
+        return $this->rol === 'admin';
+    }
+
+    /** Blocked by an admin (Beheer > Gebruikers): no login anywhere, kaarten don't work. See AccountNietGeblokkeerd. */
+    public function isGeblokkeerd(): bool
+    {
+        return $this->geblokkeerd_op !== null;
+    }
+
+    /** Where the organisator.* login and home send me: Beheer for an admin, the Overzicht for an organisator. */
+    public function startPagina(): string
+    {
+        return $this->isAdmin() ? '/beheer' : '/dashboard';
     }
 
     public function getNameAttribute(): string

@@ -3,6 +3,7 @@ import { router, Link } from '@inertiajs/react';
 import type { Evenement } from '../../../types/type';
 import DeelnameLink from '../../../Components/Evenementen/DeelnameLink';
 import { bevestig } from '../../../Components/Bevestig';
+import { StatusBadge, evenementStatus } from '../../../Components/Evenementen/EvenementStatus';
 
 interface SelectedEvenementProps {
     evenement: Evenement;
@@ -156,13 +157,8 @@ export default function Evenement({ evenement, producten_verkoop }: SelectedEven
                             {evenement.naam}
                         </h1>
                     </div>
-                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                        evenement.open
-                            ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/60'
-                            : 'bg-zinc-800 text-zinc-400 border border-zinc-700/60'
-                    }`}>
-                        {evenement.open ? 'Open' : 'Gesloten'}
-                    </span>
+                    {/* Open, gepland (open but not started yet, blue) or gesloten: see EvenementStatus. */}
+                    <StatusBadge status={evenementStatus(evenement)} />
                 </div>
 
                 {/* 1. Evenement Details Section */}
@@ -177,13 +173,7 @@ export default function Evenement({ evenement, producten_verkoop }: SelectedEven
                     <div className="space-y-3 text-sm">
                         <div className="flex justify-between items-center py-1">
                             <span className="text-zinc-400 font-medium">Status</span>
-                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                                evenement.open
-                                    ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/60'
-                                    : 'bg-zinc-800 text-zinc-400'
-                            }`}>
-                                {evenement.open ? 'Open' : 'Gesloten'}
-                            </span>
+                            <StatusBadge status={evenementStatus(evenement)} />
                         </div>
 
                         <div className="flex justify-between items-center py-1 border-t border-zinc-800/60">

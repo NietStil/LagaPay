@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Middleware\AccountNietGeblokkeerd;
 use App\Models\Gebruiker;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
@@ -40,6 +41,11 @@ class InloggenRequest extends FormRequest
             $this->onjuist();
         }
 
+        if (Auth::user()->isGeblokkeerd()) {
+            Auth::logout();
+            throw ValidationException::withMessages(['email' => AccountNietGeblokkeerd::MELDING]);
+        }
+
         $this->session()->regenerate();
 
         return Auth::user();
@@ -56,7 +62,13 @@ class InloggenRequest extends FormRequest
             $this->onjuist();
         }
 
-        return Gebruiker::where('email', $this->inloggegevens()['email'])->firstOrFail();
+        $gebruiker = Gebruiker::where('email', $this->inloggegevens()['email'])->firstOrFail();
+
+        if ($gebruiker->isGeblokkeerd()) {
+            throw ValidationException::withMessages(['email' => AccountNietGeblokkeerd::MELDING]);
+        }
+
+        return $gebruiker;
     }
 
     /** The credentials for Auth::attempt()/validate(), with the email normalised like at registration. */

@@ -7,15 +7,47 @@ export interface User {
     achternaam: string;
     tussenvoegsels?: string | null;
     email: string;
+    rol?: string;
 }
 
 interface DashboardLayoutProps {
     children: React.ReactNode;
 }
 
+interface NavItem {
+    href: string;
+    label: string;
+}
+
+/** Commercial side: organisatoren run their own evenementen. */
+const ORGANISATOR_NAV: NavItem[] = [
+    { href: '/dashboard/evenementen', label: 'Evenementen' },
+    { href: '/dashboard/account', label: 'Account' },
+];
+
+/** Beheer side: admins manage the app itself. */
+const BEHEER_NAV: NavItem[] = [
+    { href: '/beheer/statistieken', label: 'Statistieken' },
+    { href: '/beheer/gebruikers', label: 'Gebruikers' },
+    { href: '/beheer/groepen', label: 'Groepen' },
+    { href: '/beheer/evenementen', label: 'Evenementen' },
+    { href: '/beheer/instellingen', label: 'Instellingen' },
+];
+
+/** /dashboard only matches itself, the others also match their sub pages. */
+function isActief(pad: string, item: NavItem): boolean {
+    return item.href === '/dashboard' ? pad === item.href : pad === item.href || pad.startsWith(`${item.href}/`);
+}
+
 export default function DashboardLayout({children }: DashboardLayoutProps) {
-    const { auth } = usePage().props as { auth: { user: User } };
+    const { props, url } = usePage();
+    const { auth } = props as unknown as { auth: { user: User } };
     const user = auth.user;
+    // Same login for both sides; the rol decides which one you see.
+    const isBeheer = user?.rol === 'admin';
+    const nav = isBeheer ? BEHEER_NAV : ORGANISATOR_NAV;
+    const startPagina = isBeheer ? '/beheer' : '/dashboard/evenementen';
+    const pad = url.split('?')[0];
 
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -53,11 +85,31 @@ export default function DashboardLayout({children }: DashboardLayoutProps) {
                 <div className="w-full px-4 sm:px-6 lg:px-8">
                     <div className="flex justify-between h-16">
 
-                        {/* Left Section: Brand Title */}
-                        <div className="flex items-center">
-                            <span className="font-bold text-lg tracking-tight text-white select-none">
-                                Laga<span className="text-purple-400">Pay</span>
-                            </span>
+                        {/* Left Section: Brand Title (to your side's start page) and the navigation for your rol */}
+                        <div className="flex items-center gap-6 min-w-0">
+                            <div className="flex items-center gap-2 shrink-0">
+                                <Link href={startPagina} className="font-bold text-lg tracking-tight text-white select-none hover:opacity-90 transition-opacity">
+                                    Laga<span className="text-purple-400">Pay</span>
+                                </Link>
+                                {isBeheer && (
+                                    <span className="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-950 text-purple-200 border border-purple-800/60">
+                                        Beheer
+                                    </span>
+                                )}
+                            </div>
+                            <div className="hidden md:flex items-center gap-1">
+                                {nav.map((item) => (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        className={`px-3 py-1.5 rounded-xl text-sm font-semibold transition-colors ${
+                                            isActief(pad, item) ? 'bg-purple-700 text-white' : 'text-zinc-400 hover:text-white hover:bg-zinc-800/60'
+                                        }`}
+                                    >
+                                        {item.label}
+                                    </Link>
+                                ))}
+                            </div>
                         </div>
 
                         {/* Right Section: User Account Menu */}
@@ -93,20 +145,7 @@ export default function DashboardLayout({children }: DashboardLayoutProps) {
                                             <p className="text-xs text-zinc-400 truncate">{user?.email}</p>
                                         </div>
 
-                                        <div className="py-1">
-                                            <Link
-                                                href="/dashboard"
-                                                onClick={() => setDropdownOpen(false)}
-                                                className="flex items-center gap-2.5 px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-800/80 hover:text-purple-300 transition-colors"
-                                            >
-                                                <svg className="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                                                    <path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                                                </svg>
-                                                Dashboard Overzicht
-                                            </Link>
-                                        </div>
-
-                                        <div className="border-t border-zinc-800 pt-1">
+                                        <div className="pt-1">
                                             <button
                                                 onClick={handleLogout}
                                                 className="w-full text-left flex items-center gap-2.5 px-4 py-2 text-sm text-rose-400 hover:bg-rose-950/20 transition-colors font-medium"
@@ -153,6 +192,20 @@ export default function DashboardLayout({children }: DashboardLayoutProps) {
                                     <p className="text-sm font-bold text-white truncate">{fullName}</p>
                                     <p className="text-xs text-zinc-400 truncate">{user?.email}</p>
                                 </div>
+                            </div>
+                            <div className="mt-2 space-y-1">
+                                {nav.map((item) => (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        onClick={() => setMobileMenuOpen(false)}
+                                        className={`block px-3 py-2.5 rounded-xl text-sm font-semibold ${
+                                            isActief(pad, item) ? 'bg-purple-700 text-white' : 'text-zinc-300 hover:bg-zinc-800'
+                                        }`}
+                                    >
+                                        {item.label}
+                                    </Link>
+                                ))}
                             </div>
                             <button
                                 onClick={handleLogout}

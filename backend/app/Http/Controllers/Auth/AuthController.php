@@ -30,7 +30,8 @@ class AuthController extends Controller
             ])->toResponse($request)->setStatusCode(401);
         }
 
-        return redirect()->intended('/dashboard/evenementen');
+        // Same login for both sides: organisatoren to their Overzicht, admins to Beheer.
+        return redirect()->intended($gebruiker->startPagina());
     }
 
     public function destroy(Request $request)

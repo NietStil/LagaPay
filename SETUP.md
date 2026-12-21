@@ -13,6 +13,9 @@ make stop    # alles weer uit
 
 Eerst moet je wel de benodigdheden hieronder installeren.
 
+> **Docker moet draaien.** Start eerst Docker Desktop (Windows/macOS) en wacht tot er "Engine running" staat.
+> Anders werken `make setup`, `make start` en de andere `make`-commando's niet.
+
 ---
 
 ## 1. Benodigdheden
@@ -116,6 +119,9 @@ De overige geseede accounts hebben een willekeurig e-mailadres en het wachtwoord
 
 ## 3. Dagelijks gebruik
 
+Zorg dat **Docker Desktop op de achtergrond draait** voordat je een `make`-commando gebruikt.
+Tip: zet in Docker Desktop *Settings → General → Start Docker Desktop when you sign in* aan, dan hoef je er niet meer aan te denken.
+
 | Commando | Wat het doet |
 |---|---|
 | `make start` | Containers starten, Expo op de achtergrond starten (in tmux) en de site openen |
@@ -181,7 +187,8 @@ Run daarna `php artisan optimize`.
 |---|---|
 | `.env` aangepast, maar er verandert niets | Run `make up`. `docker compose restart` is **niet** genoeg, want de containers lezen `.env` alleen als ze worden aangemaakt. |
 | `make: *** missing separator` | In de `Makefile` moeten commando's met een **tab** inspringen, niet met spaties. |
-| `docker: command not found` in WSL | Zet in Docker Desktop de WSL integration voor Ubuntu aan. |
+| `The command 'docker' could not be found in this WSL 2 distro` of `docker: command not found` | Docker Desktop draait waarschijnlijk niet. Start Docker Desktop, wacht op "Engine running" en open een nieuwe terminal. Werkt het dan nog niet? Zet in Docker Desktop *Settings → Resources → WSL integration → Ubuntu* aan en klik op *Apply & restart*. Controleer het met `docker version`. |
+| `Cannot connect to the Docker daemon` | Docker is geïnstalleerd, maar de engine draait niet. Start Docker Desktop (Linux: `sudo systemctl start docker`). |
 | "Database not reachable after 60s" | Bekijk de logs met `cd backend && docker compose logs db`. |
 | Telefoon kan de API niet bereiken | Gebruik het LAN-IP van je computer in `frontend/.env`, niet `localhost`. |
 | Dev-knoppen ontbreken in de app | De backend moet op `APP_ENV=local` staan. Run `make up` en herlaad de app (`r` in `make expo`). |

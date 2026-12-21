@@ -278,6 +278,10 @@ class TerminalService {
 
         $gebruiker = $koppeling->gebruiker;
 
+        if ($gebruiker?->isGeblokkeerd()) {
+            throw new TerminalFout('Het account van deze kaart is geblokkeerd.', 403);
+        }
+
         if (! $gebruiker || ! $this->toegang->deelnemerEvenement($gebruiker, $evenement->id)) {
             throw new TerminalFout('De eigenaar van deze kaart is geen deelnemer van dit evenement.', 403);
         }

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { router } from '@inertiajs/react';
 import type { Evenement, Groep } from '../../../types/type';
 import { bevestig } from '../../../Components/Bevestig';
+import TransactieTijdlijn, { soortUitBericht } from '../../../Components/TransactieTijdlijn';
 
 interface SelectedEvenementProps {
     evenement: Evenement;
@@ -295,73 +296,21 @@ export default function Groepen({ evenement, groepen, transacties }: SelectedEve
                                                                         )}
                                                                     </div>
 
-                                                                    {/* Section 2: Transacties Timeline */}
+                                                                    {/* Section 2: Transacties Timeline (shared component, also used in Beheer) */}
                                                                     {(() => {
                                                                         const currentGroupTxData = Array.isArray(transacties)
                                                                             ? transacties.find((t: any) => Number(t.id) === Number(groep.id))
                                                                             : null;
-
                                                                         const txItems: any[] = currentGroupTxData?.transacties || [];
 
                                                                         return (
-                                                                            <div className="space-y-3">
-                                                                                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                                                                                    <h4 className="text-xs font-bold uppercase tracking-wider text-purple-400 flex items-center gap-2">
-                                                                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                                                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                                                                                        </svg>
-                                                                                        Transacties
-                                                                                    </h4>
-                                                                                    <span className="text-xs font-bold text-zinc-400">
-                                                                                        {txItems.length}
-                                                                                    </span>
-                                                                                </div>
-
-                                                                                {txItems.length > 0 ? (
-                                                                                    <div className="relative max-h-60 overflow-y-auto pr-2 space-y-4 pt-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                                                                                        {txItems.map((tx: any, idx: number) => {
-                                                                                            const formattedTime = tx.timestamp
-                                                                                                ? new Date(tx.timestamp).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })
-                                                                                                : '-';
-                                                                                            const isLast = idx === txItems.length - 1;
-
-                                                                                            const messageLower = (tx.bericht || tx.description || '').toLowerCase();
-                                                                                            let dotColor = 'bg-purple-500 border-purple-950 shadow-purple-950/50';
-
-                                                                                            if (messageLower.includes('uitgegeven') || messageLower.includes('uitgave')) {
-                                                                                                dotColor = 'bg-red-500 border-red-950 shadow-red-950/50';
-                                                                                            } else if (messageLower.includes('gekocht') || messageLower.includes('opwaardering')) {
-                                                                                                dotColor = 'bg-emerald-500 border-emerald-950 shadow-emerald-950/50';
-                                                                                            }
-
-                                                                                            return (
-                                                                                                <div key={idx} className="relative pl-6">
-                                                                                                    {/* Light grey vertical connecting line */}
-                                                                                                    {!isLast && (
-                                                                                                        <span className="absolute left-1.5 top-3 -bottom-5 w-0.5 bg-zinc-600" />
-                                                                                                    )}
-                                                                                                    {/* Timeline node dot */}
-                                                                                                    <span className={`absolute left-0 top-1.5 w-3 h-3 rounded-full border-2 border-zinc-900 shadow ${dotColor}`} />
-
-                                                                                                    {/* Message on top, tiny date underneath */}
-                                                                                                    <div className="space-y-0.5">
-                                                                                                        <div className="text-xs font-medium text-zinc-100 leading-snug">
-                                                                                                            {tx.bericht || tx.description || 'Transactie'}
-                                                                                                        </div>
-                                                                                                        <div className="text-[10px] text-zinc-500 font-mono">
-                                                                                                            {formattedTime}
-                                                                                                        </div>
-                                                                                                    </div>
-                                                                                                </div>
-                                                                                            );
-                                                                                        })}
-                                                                                    </div>
-                                                                                ) : (
-                                                                                    <div className="py-8 text-center text-zinc-500 italic text-xs">
-                                                                                        Geen transacties gevonden voor deze groep.
-                                                                                    </div>
-                                                                                )}
-                                                                            </div>
+                                                                            <TransactieTijdlijn
+                                                                                items={txItems.map((tx: any, idx: number) => {
+                                                                                    const bericht = tx.bericht || tx.description || 'Transactie';
+                                                                                    return { id: idx, bericht, datum: tx.timestamp ?? null, soort: soortUitBericht(bericht) };
+                                                                                })}
+                                                                                leegTekst="Geen transacties gevonden voor deze groep."
+                                                                            />
                                                                         );
                                                                     })()}
                                                                 </div>

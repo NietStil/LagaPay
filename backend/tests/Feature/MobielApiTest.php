@@ -986,7 +986,7 @@ class MobielApiTest extends TestCase
         Sanctum::actingAs(Gebruiker::factory()->create());
         $this->getJson($url)->assertNotFound();
 
-        // Only the organiser (or an admin) may scan.
+        // Only the organiser (or a terminal of the evenement) may scan.
         $this->postJson($this->url('/tickets/scan'), ['code' => $eerste['qr']])
             ->assertForbidden()
             ->assertExactJson(['message' => 'Je mag tickets van dit evenement niet scannen.']);
@@ -1016,7 +1016,12 @@ class MobielApiTest extends TestCase
             ->assertJsonPath('message', 'Dit ticket is al gebruikt.')
             ->assertJsonPath('ticket.gebruikt', true);
 
+        // An admin may not scan someone else's evenement either.
         Sanctum::actingAs(Gebruiker::factory()->create(['rol' => 'admin']));
+        $this->postJson($this->url('/tickets/scan'), ['code' => $response->json('tickets.1.code')])->assertForbidden();
+        $this->assertSame(10, (int) DB::table('munten')->where('gebruiker_id', $ik->id)->where('evenement_id', $evenement->id)->sum('hoeveelheid'));
+
+        Sanctum::actingAs($organisator);
         $this->postJson($this->url('/tickets/scan'), ['code' => $response->json('tickets.1.code')])->assertOk();
         // The second Dagticket pays out to its holder when it is scanned.
         $this->assertSame(20, (int) DB::table('munten')->where('gebruiker_id', $ik->id)->where('evenement_id', $evenement->id)->sum('hoeveelheid'));

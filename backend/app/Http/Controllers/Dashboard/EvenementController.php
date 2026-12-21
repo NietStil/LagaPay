@@ -93,7 +93,7 @@ class EvenementController extends Controller {
         $evenement = Evenement::findOrFail($id);
         $gebruiker = Auth::user();
 
-        if ($evenement->gebruiker !== $gebruiker->id && $gebruiker->rol !== 'admin') {
+        if ((int) $evenement->gebruiker !== (int) $gebruiker->id) {
             abort(403, 'Je mag dit evenement niet verwijderen.');
         }
 

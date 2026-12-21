@@ -1,6 +1,21 @@
 import React, { useState } from 'react';
 import DashboardLayout from '../../Layouts/DashboardLayout';
 import { router, useForm } from '@inertiajs/react';
+import { StatusBadge, evenementStatus, sorteerOpStatus, type EvenementStatus } from '../../../Components/Evenementen/EvenementStatus';
+import { EvenementenKalender } from '../../../Components/Evenementen/EvenementenKalender';
+
+type Weergave = 'lijst' | 'kalender';
+
+/** The last chosen view is remembered in this browser. */
+const WEERGAVE_SLEUTEL = 'lagapay.dashboard.weergave';
+
+function bewaardeWeergave(): Weergave {
+    try {
+        return window.localStorage.getItem(WEERGAVE_SLEUTEL) === 'lijst' ? 'lijst' : 'kalender';
+    } catch {
+        return 'kalender';
+    }
+}
 
 export interface Evenement {
     id: number;
@@ -22,17 +37,45 @@ interface Props {
 
 export default function Evenementen({ evenementen = [] }: Props) {
     const [searchQuery, setSearchQuery] = useState('');
-    const [filterStatus, setFilterStatus] = useState<'all' | 'open' | 'closed'>('all');
+    /** The statuses to show; several can be on at once (e.g. open and gepland). Empty = Alle. */
+    const [statussen, setStatussen] = useState<EvenementStatus[]>([]);
 
-    // Filter logic
-    const filteredEvents = evenementen.filter((event) => {
+    /** Turn one status on or off. All three on is the same as Alle, so that becomes empty again. */
+    const wisselStatus = (status: EvenementStatus) =>
+        setStatussen((huidig) => {
+            const nieuw = huidig.includes(status) ? huidig.filter((s) => s !== status) : [...huidig, status];
+            return nieuw.length === 3 ? [] : nieuw;
+        });
+    // Kalender (the old Overzicht) or lijst (the old Mijn evenementen); the switch in the top right corner.
+    const [weergave, setWeergave] = useState<Weergave>(bewaardeWeergave);
+    /** Enter in the search bar: in the kalender it jumps to the match (in the lijst, typing already filters). */
+    const [zoekOpdracht, setZoekOpdracht] = useState<{ tekst: string; keer: number } | null>(null);
+
+    const kiesWeergave = (nieuw: Weergave) => {
+        setWeergave(nieuw);
+        setZoekOpdracht(null);
+        try {
+            window.localStorage.setItem(WEERGAVE_SLEUTEL, nieuw);
+        } catch {
+            // Private mode: just don't remember it.
+        }
+    };
+
+    const zoekOp = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (weergave === 'kalender' && searchQuery.trim()) {
+            setZoekOpdracht((o) => ({ tekst: searchQuery, keer: (o?.keer ?? 0) + 1 }));
+        }
+    };
+
+    // Filter logic; the same order as the Overzicht: open, gepland, gesloten.
+    const filteredEvents = sorteerOpStatus(evenementen).filter((event) => {
         const matchesSearch =
             event.naam.toLowerCase().includes(searchQuery.toLowerCase()) ||
             (event.code && event.code.toLowerCase().includes(searchQuery.toLowerCase()));
 
-        if (filterStatus === 'open') return matchesSearch && event.open;
-        if (filterStatus === 'closed') return matchesSearch && !event.open;
-        return matchesSearch;
+        // Open = open and started, gepland = open but not started yet (see EvenementStatus).
+        return matchesSearch && (statussen.length === 0 || statussen.includes(evenementStatus(event)));
     });
 
     const [showModal, setShowModal] = useState(false);
@@ -45,6 +88,15 @@ export default function Evenementen({ evenementen = [] }: Props) {
         heeft_tickets: false,
         munt_prijs: '',
     });
+
+    /** A click on an empty day in the kalender: the Nieuw evenement form, starting that day at 12:00. */
+    const nieuwOpDag = (dag: Date) => {
+        const tweeCijfers = (n: number) => String(n).padStart(2, '0');
+        form.reset();
+        form.clearErrors();
+        form.setData('start_datum', `${dag.getFullYear()}-${tweeCijfers(dag.getMonth() + 1)}-${tweeCijfers(dag.getDate())}T12:00`);
+        setShowModal(true);
+    };
 
     const closeModal = () => {
         setShowModal(false);
@@ -62,96 +114,67 @@ export default function Evenementen({ evenementen = [] }: Props) {
     const inputClass =
         'w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500 transition-colors';
 
-    const openCount = evenementen.filter((e) => e.open).length;
-    const closedCount = evenementen.length - openCount;
+    const openCount = evenementen.filter((e) => evenementStatus(e) === 'open').length;
+    const geplandCount = evenementen.filter((e) => evenementStatus(e) === 'gepland').length;
+    const closedCount = evenementen.filter((e) => !e.open).length;
 
     return (
         <DashboardLayout>
-            <div className="flex flex-col md:flex-row w-full min-h-[calc(100vh-8rem)] -m-4 sm:-m-6 lg:-m-8">
-                {/* Left Column: Filters */}
-                <aside className="w-full md:w-64 border-b md:border-b-0 md:border-r border-zinc-800 p-6 bg-zinc-900/40 shrink-0 space-y-6">
-                    <div>
-                        <h2 className="text-base font-bold text-white tracking-wide">
-                            filters:
-                        </h2>
-                    </div>
+            {/* A 10% margin on both sides on wide screens, so the list doesn't stretch across the whole monitor. */}
+            <div className="w-full lg:px-[10%] space-y-6">
+                {/* Header bar. Desktop: title, status filters, search, Nieuw + and the lijst/kalender switch in the corner.
+                    On narrow screens it wraps into rows: title + Nieuw + switch, then search, then the filters. */}
+                <div className="flex flex-wrap items-center gap-3 pb-4 border-b border-zinc-800/80">
+                    <h2 className="text-xl font-bold text-white tracking-tight mr-2 order-1">
+                        Evenementen
+                    </h2>
 
-                    {/* Search Filter */}
-                    <div className="space-y-2">
-                        <label className="text-xs font-semibold text-zinc-400 uppercase tracking-wider block">
-                            Zoeken
-                        </label>
-                        <div className="relative">
-                            <input
-                                type="text"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Zoek evenement..."
-                                className="w-full pl-9 pr-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500 transition-colors"
-                            />
-                            <svg className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                                <circle cx="11" cy="11" r="8" />
-                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                            </svg>
-                        </div>
-                    </div>
+                    <form onSubmit={zoekOp} role="search" className="relative order-3 w-full lg:w-64 lg:ml-auto">
+                        <input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder={weergave === 'kalender' ? 'Zoek en druk op Enter...' : 'Zoek op naam of code...'}
+                            aria-label="Zoek evenement"
+                            className="w-full pl-9 pr-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500 transition-colors"
+                        />
+                        <svg className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8" />
+                            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                        </svg>
+                    </form>
 
-                    {/* Status Filter */}
-                    <div className="space-y-2">
-                        <label className="text-xs font-semibold text-zinc-400 uppercase tracking-wider block">
-                            Status
-                        </label>
-                        <div className="flex flex-col gap-1.5">
+                    <div role="group" aria-label="Status" className="order-4 lg:order-2 w-full lg:w-auto flex gap-0.5 p-[3px] bg-zinc-950 border border-zinc-800 rounded-xl">
+                        {(
+                            [
+                                { waarde: 'alle', label: 'Alle', aantal: evenementen.length, kleur: 'bg-zinc-900/80 text-zinc-400' },
+                                { waarde: 'open', label: 'Open', aantal: openCount, kleur: 'bg-emerald-950/80 text-emerald-400' },
+                                { waarde: 'gepland', label: 'Gepland', aantal: geplandCount, kleur: 'bg-blue-950/80 text-blue-400' },
+                                { waarde: 'gesloten', label: 'Gesloten', aantal: closedCount, kleur: 'bg-zinc-900/80 text-zinc-400' },
+                            ] as const
+                        ).map(({ waarde, label, aantal, kleur }) => (
                             <button
-                                onClick={() => setFilterStatus('all')}
-                                className={`w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-between ${
-                                    filterStatus === 'all'
-                                        ? 'bg-purple-950/80 text-purple-200 border border-purple-800/60'
-                                        : 'bg-zinc-950/60 text-zinc-400 border border-zinc-800/60 hover:text-zinc-200 hover:bg-zinc-900'
+                                key={waarde}
+                                type="button"
+                                onClick={() => (waarde === 'alle' ? setStatussen([]) : wisselStatus(waarde))}
+                                aria-pressed={waarde === 'alle' ? statussen.length === 0 : statussen.includes(waarde)}
+                                className={`flex-1 lg:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[9px] text-xs font-semibold whitespace-nowrap transition-all ${
+                                    (waarde === 'alle' ? statussen.length === 0 : statussen.includes(waarde))
+                                        ? waarde === 'gepland'
+                                            ? 'bg-blue-950/80 text-blue-200'
+                                            : 'bg-purple-950/80 text-purple-200'
+                                        : waarde === 'gepland'
+                                          ? 'text-blue-400 hover:text-blue-300 hover:bg-zinc-900'
+                                          : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
                                 }`}
                             >
-                                <span>Alle</span>
-                                <span className="px-2 py-0.5 rounded-md bg-zinc-900/80 text-zinc-400 text-[10px]">
-                                    {evenementen.length}
-                                </span>
+                                <span>{label}</span>
+                                <span className={`px-1.5 py-0.5 rounded-md text-[10px] ${kleur}`}>{aantal}</span>
                             </button>
-                            <button
-                                onClick={() => setFilterStatus('open')}
-                                className={`w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-between ${
-                                    filterStatus === 'open'
-                                        ? 'bg-purple-950/80 text-purple-200 border border-purple-800/60'
-                                        : 'bg-zinc-950/60 text-zinc-400 border border-zinc-800/60 hover:text-zinc-200 hover:bg-zinc-900'
-                                }`}
-                            >
-                                <span>Open</span>
-                                <span className="px-2 py-0.5 rounded-md bg-emerald-950/80 text-emerald-400 text-[10px]">
-                                    {openCount}
-                                </span>
-                            </button>
-                            <button
-                                onClick={() => setFilterStatus('closed')}
-                                className={`w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-between ${
-                                    filterStatus === 'closed'
-                                        ? 'bg-purple-950/80 text-purple-200 border border-purple-800/60'
-                                        : 'bg-zinc-950/60 text-zinc-400 border border-zinc-800/60 hover:text-zinc-200 hover:bg-zinc-900'
-                                }`}
-                            >
-                                <span>Gesloten</span>
-                                <span className="px-2 py-0.5 rounded-md bg-zinc-900/80 text-zinc-400 text-[10px]">
-                                    {closedCount}
-                                </span>
-                            </button>
-                        </div>
+                        ))}
                     </div>
-                </aside>
 
-                {/* Right Column: Main Content */}
-                <main className="flex-1 p-6 space-y-6 bg-zinc-950 min-w-0">
-                    {/* Header Row: Evenementen Title & Nieuw + Button */}
-                    <div className="flex items-center justify-between pb-4 border-b border-zinc-800/80 gap-4">
-                        <h2 className="text-xl font-bold text-white tracking-tight">
-                            Evenementen
-                        </h2>
+                    <div className="order-2 lg:order-4 ml-auto lg:ml-0 flex items-center gap-3">
                         <button
                             onClick={() => setShowModal(true)}
                             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-semibold text-sm transition-all shadow-md shadow-purple-950/40"
@@ -159,7 +182,38 @@ export default function Evenementen({ evenementen = [] }: Props) {
                             <span>Nieuw</span>
                             <span className="text-base leading-none">+</span>
                         </button>
+
+                        <div role="group" aria-label="Weergave" className="flex gap-0.5 p-[3px] bg-zinc-950 border border-zinc-800 rounded-xl">
+                            {(
+                                [
+                                    { waarde: 'kalender', label: 'Kalender', pad: <><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></> },
+                                    { waarde: 'lijst', label: 'Lijst', pad: <><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></> },
+                                ] as const
+                            ).map(({ waarde, label, pad }) => (
+                                <button
+                                    key={waarde}
+                                    type="button"
+                                    onClick={() => kiesWeergave(waarde)}
+                                    aria-pressed={weergave === waarde}
+                                    title={label}
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[9px] text-xs font-semibold transition-all ${
+                                        weergave === waarde ? 'bg-purple-950/80 text-purple-200' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
+                                    }`}
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" viewBox="0 0 24 24" aria-hidden="true">
+                                        {pad}
+                                    </svg>
+                                    <span className="hidden sm:inline">{label}</span>
+                                </button>
+                            ))}
+                        </div>
                     </div>
+                </div>
+
+                {weergave === 'kalender' && evenementen.length > 0 ? (
+                    <EvenementenKalender evenementen={evenementen} statussen={statussen} zoekOpdracht={zoekOpdracht} zoekTekst={searchQuery} onNieuwOpDag={nieuwOpDag} />
+                ) : (
+                <>
 
                     {/* Cards Container */}
                     {filteredEvents.length === 0 ? (
@@ -198,13 +252,7 @@ export default function Evenementen({ evenementen = [] }: Props) {
                                             <h3 className="text-lg font-bold text-white">
                                                 {event.naam}
                                             </h3>
-                                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                                                event.open
-                                                    ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/50'
-                                                    : 'bg-zinc-800 text-zinc-400 border border-zinc-700/50'
-                                            }`}>
-                                                {event.open ? 'Open' : 'Gesloten'}
-                                            </span>
+                                            <StatusBadge status={evenementStatus(event)} />
                                         </div>
 
                                         <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-400">
@@ -236,7 +284,8 @@ export default function Evenementen({ evenementen = [] }: Props) {
                             ))}
                         </div>
                     )}
-                </main>
+                </>
+                )}
             </div>
             {showModal && (
                 <div
