@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import DashboardLayout from '../../Layouts/DashboardLayout';
 import { router, useForm } from '@inertiajs/react';
-import { StatusBadge, evenementStatus, sorteerOpStatus } from '../../../Components/Evenementen/EvenementStatus';
-import { EvenementenKalender, type KalenderFilter } from '../../../Components/Evenementen/EvenementenKalender';
+import { StatusBadge, evenementStatus, sorteerOpStatus, type EvenementStatus } from '../../../Components/Evenementen/EvenementStatus';
+import { EvenementenKalender } from '../../../Components/Evenementen/EvenementenKalender';
 
 type Weergave = 'lijst' | 'kalender';
 
@@ -37,7 +37,15 @@ interface Props {
 
 export default function Evenementen({ evenementen = [] }: Props) {
     const [searchQuery, setSearchQuery] = useState('');
-    const [filterStatus, setFilterStatus] = useState<KalenderFilter>('alle');
+    /** The statuses to show; several can be on at once (e.g. open and gepland). Empty = Alle. */
+    const [statussen, setStatussen] = useState<EvenementStatus[]>([]);
+
+    /** Turn one status on or off. All three on is the same as Alle, so that becomes empty again. */
+    const wisselStatus = (status: EvenementStatus) =>
+        setStatussen((huidig) => {
+            const nieuw = huidig.includes(status) ? huidig.filter((s) => s !== status) : [...huidig, status];
+            return nieuw.length === 3 ? [] : nieuw;
+        });
     // Kalender (the old Overzicht) or lijst (the old Mijn evenementen); the switch in the top right corner.
     const [weergave, setWeergave] = useState<Weergave>(bewaardeWeergave);
     /** Enter in the search bar: in the kalender it jumps to the match (in the lijst, typing already filters). */
@@ -67,10 +75,7 @@ export default function Evenementen({ evenementen = [] }: Props) {
             (event.code && event.code.toLowerCase().includes(searchQuery.toLowerCase()));
 
         // Open = open and started, gepland = open but not started yet (see EvenementStatus).
-        if (filterStatus === 'open') return matchesSearch && evenementStatus(event) === 'open';
-        if (filterStatus === 'gepland') return matchesSearch && evenementStatus(event) === 'gepland';
-        if (filterStatus === 'gesloten') return matchesSearch && !event.open;
-        return matchesSearch;
+        return matchesSearch && (statussen.length === 0 || statussen.includes(evenementStatus(event)));
     });
 
     const [showModal, setShowModal] = useState(false);
@@ -151,10 +156,10 @@ export default function Evenementen({ evenementen = [] }: Props) {
                             <button
                                 key={waarde}
                                 type="button"
-                                onClick={() => setFilterStatus(waarde)}
-                                aria-pressed={filterStatus === waarde}
+                                onClick={() => (waarde === 'alle' ? setStatussen([]) : wisselStatus(waarde))}
+                                aria-pressed={waarde === 'alle' ? statussen.length === 0 : statussen.includes(waarde)}
                                 className={`flex-1 lg:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[9px] text-xs font-semibold whitespace-nowrap transition-all ${
-                                    filterStatus === waarde
+                                    (waarde === 'alle' ? statussen.length === 0 : statussen.includes(waarde))
                                         ? waarde === 'gepland'
                                             ? 'bg-blue-950/80 text-blue-200'
                                             : 'bg-purple-950/80 text-purple-200'
@@ -206,7 +211,7 @@ export default function Evenementen({ evenementen = [] }: Props) {
                 </div>
 
                 {weergave === 'kalender' && evenementen.length > 0 ? (
-                    <EvenementenKalender evenementen={evenementen} filter={filterStatus} zoekOpdracht={zoekOpdracht} zoekTekst={searchQuery} onNieuwOpDag={nieuwOpDag} />
+                    <EvenementenKalender evenementen={evenementen} statussen={statussen} zoekOpdracht={zoekOpdracht} zoekTekst={searchQuery} onNieuwOpDag={nieuwOpDag} />
                 ) : (
                 <>
 

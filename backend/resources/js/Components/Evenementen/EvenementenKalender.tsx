@@ -95,12 +95,10 @@ function stukkenVanWeek(week: Date[], evenementen: { evenement: KalenderEvenemen
     return stukken;
 }
 
-export type KalenderFilter = 'alle' | EvenementStatus;
-
 export interface EvenementenKalenderProps {
     evenementen: KalenderEvenement[];
-    /** The status filter of the page: the other evenementen are hidden. */
-    filter: KalenderFilter;
+    /** The statuses the page's filters show (empty = all): evenementen with another status are hidden. */
+    statussen: EvenementStatus[];
     /** Set by the page on every Enter in its search bar (`keer` counts, so the same text again goes to the next match). */
     zoekOpdracht: { tekst: string; keer: number } | null;
     /** The search bar's current text: when it changes, an old message goes away. */
@@ -113,7 +111,7 @@ export interface EvenementenKalenderProps {
  * A month calendar of evenementen, each a bar over its days in its status colour. A search jumps to the month of a
  * match and highlights it, or says it found nothing. Hovering any part of an evenement lights up all of its parts.
  */
-export function EvenementenKalender({ evenementen, filter, zoekOpdracht, zoekTekst, onNieuwOpDag }: EvenementenKalenderProps) {
+export function EvenementenKalender({ evenementen, statussen, zoekOpdracht, zoekTekst, onNieuwOpDag }: EvenementenKalenderProps) {
     const vandaag = dag(new Date());
     const [maand, setMaand] = useState(() => new Date(vandaag.getFullYear(), vandaag.getMonth(), 1));
     /** The evenement under the mouse (or keyboard focus): all of its parts light up. */
@@ -130,7 +128,7 @@ export function EvenementenKalender({ evenementen, filter, zoekOpdracht, zoekTek
 
     const nu = new Date();
     const metStatus = evenementen.map((e) => ({ evenement: e, status: evenementStatus(e, nu) }));
-    const zichtbaar = metStatus.filter((e) => filter === 'alle' || e.status === filter);
+    const zichtbaar = metStatus.filter((e) => statussen.length === 0 || statussen.includes(e.status));
 
     const inKalender = zichtbaar
         .filter(({ evenement }) => evenement.start_datum)
@@ -151,13 +149,13 @@ export function EvenementenKalender({ evenementen, filter, zoekOpdracht, zoekTek
 
         if (treffers.length === 0) {
             const zonderDatum = zichtbaar.some(({ evenement }) => !evenement.start_datum && evenement.naam.toLowerCase().includes(term));
-            const anderFilter = filter !== 'alle' && metStatus.some(({ evenement }) => evenement.naam.toLowerCase().includes(term));
+            const anderFilter = statussen.length > 0 && metStatus.some(({ evenement }) => evenement.naam.toLowerCase().includes(term));
             setMelding({
                 soort: 'fout',
                 tekst: zonderDatum
                     ? `"${zoek.trim()}" heeft nog geen datum, dus staat niet in de kalender.`
                     : anderFilter
-                      ? `Geen ${filter} evenement gevonden voor "${zoek.trim()}". Probeer het filter Alle.`
+                      ? `Geen ${statussen.map((s) => STATUS_LABEL[s].toLowerCase()).join(' of ')} evenement gevonden voor "${zoek.trim()}". Probeer het filter Alle.`
                       : `Geen evenement gevonden voor "${zoek.trim()}".`,
             });
             setGevonden(null);
@@ -189,11 +187,11 @@ export function EvenementenKalender({ evenementen, filter, zoekOpdracht, zoekTek
     // Typing or another filter: the old message no longer applies.
     useEffect(() => {
         setMelding(null);
-    }, [zoekTekst, filter]);
+    }, [zoekTekst, statussen]);
 
     useEffect(() => {
         setTreffer(null);
-    }, [filter]);
+    }, [statussen]);
 
     // The page's search bar: Enter runs the search here.
     useEffect(() => {
