@@ -4,15 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Evenement;
 use App\Models\Gebruiker;
-use App\Models\Opwaardering;
-use App\Models\Transactie;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
- * organisator.* has one login and two sides: organisatoren get the commercial side (Overzicht, Mijn evenementen,
+ * organisator.* has one login and two sides: organisatoren get the commercial side (Mijn evenementen as lijst or kalender,
  * Account, AlleenOrganisator), admins get Beheer (/beheer, AlleenAdmin). See routes/organisator.php.
  */
 class DashboardRollenTest extends TestCase
@@ -91,33 +89,22 @@ class DashboardRollenTest extends TestCase
         $this->actingAs($organisator)->get($this->url("/dashboard/evenementen/{$anders->id}"))->assertNotFound();
     }
 
-    public function test_overzicht_telt_alleen_eigen_evenementen(): void
+    public function test_dashboard_gaat_naar_mijn_evenementen_met_alleen_eigen_evenementen(): void
     {
         $organisator = $this->gebruiker('organizator');
-        $eigen = Evenement::factory()->create(['gebruiker' => $organisator->id, 'open' => true, 'start_datum' => now()->subDay()]);
-        Evenement::factory()->create(['gebruiker' => $organisator->id, 'open' => true, 'start_datum' => now()->addWeek()]);
-        Evenement::factory()->create(['gebruiker' => $organisator->id, 'open' => false]);
-        $anders = Evenement::factory()->create(['open' => true]);
+        Evenement::factory()->count(2)->create(['gebruiker' => $organisator->id]);
+        // Someone else's evenement isn't in my lijst or kalender.
+        Evenement::factory()->create();
 
-        $eigen->deelnemers()->attach($this->gebruiker('gebruiker')->id);
-        Opwaardering::factory()->create(['evenement_id' => $eigen->id, 'status' => 'paid', 'amount' => 12.5]);
-        Opwaardering::factory()->create(['evenement_id' => $eigen->id, 'status' => 'failed', 'amount' => 40]);
-        Opwaardering::factory()->create(['evenement_id' => $anders->id, 'status' => 'paid', 'amount' => 99]);
-        Transactie::factory()->create(['evenement_id' => $eigen->id, 'type' => 'uitgave', 'hoeveelheid' => 7]);
-        Transactie::factory()->create(['evenement_id' => $anders->id, 'type' => 'uitgave', 'hoeveelheid' => 50]);
+        // The Overzicht became the kalender view of Mijn evenementen.
+        $this->actingAs($organisator)->get($this->url('/dashboard'))->assertRedirect(route('evenementen'));
 
-        $this->actingAs($organisator)->get($this->url('/dashboard'))
+        $this->actingAs($organisator)->get($this->url('/dashboard/evenementen'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Dashboard/Overzicht')
-                ->where('totalen.evenementen', 3)
-                // Open but not started yet counts as gepland.
-                ->where('totalen.evenementen_open', 1)
-                ->where('totalen.evenementen_gepland', 1)
-                ->where('totalen.deelnemers', 1)
-                ->where('totalen.opgewaardeerd', 12.5)
-                ->where('totalen.uitgegeven', 7)
-                ->has('evenementen', 3)
+                ->component('Dashboard/Evenementen/index')
+                ->has('evenementen', 2)
+                ->has('evenementen.0', fn (Assert $e) => $e->hasAll(['id', 'naam', 'open', 'start_datum', 'eind_datum', 'code'])->etc())
             );
     }
 

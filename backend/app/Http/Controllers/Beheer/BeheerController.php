@@ -48,7 +48,8 @@ class BeheerController extends Controller
                 'admins'                => (int) ($rollen['admin'] ?? 0),
                 'verwijderd'            => Gebruiker::whereNotNull('verwijderd_op')->count(),
                 'evenementen'           => Evenement::count(),
-                'evenementen_open'      => Evenement::where('open', true)->count(),
+                'evenementen_open'      => Evenement::nuOpen()->count(),
+                'evenementen_gepland'   => Evenement::gepland()->count(),
                 'groepen'               => Groep::count(),
                 'transacties'           => Transactie::count(),
                 'opwaarderingen'        => (clone $betaald)->count(),
@@ -157,7 +158,7 @@ class BeheerController extends Controller
                 ->get(),
             'evenementen' => Evenement::query()
                 ->select(['id', 'naam', 'open', 'start_datum', 'eind_datum', 'link_id', 'terminal_link_id'])
-                ->orderByDesc('open')
+                ->opStatus()
                 ->orderByDesc('start_datum')
                 ->get(),
             'rollen' => Gebruiker::ROLLEN,
@@ -233,7 +234,7 @@ class BeheerController extends Controller
                 ->orderBy(Gebruiker::select('achternaam')->whereColumn('gebruikers.id', 'evenementen.gebruiker')->limit(1))
                 ->orderByDesc('start_datum'),
             'datum'       => $query->orderByDesc('start_datum'),
-            default       => $query->orderByDesc('open')->orderByDesc('start_datum'),
+            default       => $query->opStatus()->orderByDesc('start_datum'),
         };
     }
 

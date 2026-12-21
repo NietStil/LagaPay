@@ -2,6 +2,20 @@ import React, { useState } from 'react';
 import DashboardLayout from '../../Layouts/DashboardLayout';
 import { router, useForm } from '@inertiajs/react';
 import { StatusBadge, evenementStatus, sorteerOpStatus } from '../../../Components/Evenementen/EvenementStatus';
+import { EvenementenKalender, type KalenderFilter } from '../../../Components/Evenementen/EvenementenKalender';
+
+type Weergave = 'lijst' | 'kalender';
+
+/** The last chosen view is remembered in this browser. */
+const WEERGAVE_SLEUTEL = 'lagapay.dashboard.weergave';
+
+function bewaardeWeergave(): Weergave {
+    try {
+        return window.localStorage.getItem(WEERGAVE_SLEUTEL) === 'lijst' ? 'lijst' : 'kalender';
+    } catch {
+        return 'kalender';
+    }
+}
 
 export interface Evenement {
     id: number;
@@ -23,7 +37,28 @@ interface Props {
 
 export default function Evenementen({ evenementen = [] }: Props) {
     const [searchQuery, setSearchQuery] = useState('');
-    const [filterStatus, setFilterStatus] = useState<'all' | 'open' | 'gepland' | 'closed'>('all');
+    const [filterStatus, setFilterStatus] = useState<KalenderFilter>('alle');
+    // Kalender (the old Overzicht) or lijst (the old Mijn evenementen); the switch in the top right corner.
+    const [weergave, setWeergave] = useState<Weergave>(bewaardeWeergave);
+    /** Enter in the search bar: in the kalender it jumps to the match (in the lijst, typing already filters). */
+    const [zoekOpdracht, setZoekOpdracht] = useState<{ tekst: string; keer: number } | null>(null);
+
+    const kiesWeergave = (nieuw: Weergave) => {
+        setWeergave(nieuw);
+        setZoekOpdracht(null);
+        try {
+            window.localStorage.setItem(WEERGAVE_SLEUTEL, nieuw);
+        } catch {
+            // Private mode: just don't remember it.
+        }
+    };
+
+    const zoekOp = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (weergave === 'kalender' && searchQuery.trim()) {
+            setZoekOpdracht((o) => ({ tekst: searchQuery, keer: (o?.keer ?? 0) + 1 }));
+        }
+    };
 
     // Filter logic; the same order as the Overzicht: open, gepland, gesloten.
     const filteredEvents = sorteerOpStatus(evenementen).filter((event) => {
@@ -34,7 +69,7 @@ export default function Evenementen({ evenementen = [] }: Props) {
         // Open = open and started, gepland = open but not started yet (see EvenementStatus).
         if (filterStatus === 'open') return matchesSearch && evenementStatus(event) === 'open';
         if (filterStatus === 'gepland') return matchesSearch && evenementStatus(event) === 'gepland';
-        if (filterStatus === 'closed') return matchesSearch && !event.open;
+        if (filterStatus === 'gesloten') return matchesSearch && !event.open;
         return matchesSearch;
     });
 
@@ -48,6 +83,15 @@ export default function Evenementen({ evenementen = [] }: Props) {
         heeft_tickets: false,
         munt_prijs: '',
     });
+
+    /** A click on an empty day in the kalender: the Nieuw evenement form, starting that day at 12:00. */
+    const nieuwOpDag = (dag: Date) => {
+        const tweeCijfers = (n: number) => String(n).padStart(2, '0');
+        form.reset();
+        form.clearErrors();
+        form.setData('start_datum', `${dag.getFullYear()}-${tweeCijfers(dag.getMonth() + 1)}-${tweeCijfers(dag.getDate())}T12:00`);
+        setShowModal(true);
+    };
 
     const closeModal = () => {
         setShowModal(false);
@@ -73,19 +117,19 @@ export default function Evenementen({ evenementen = [] }: Props) {
         <DashboardLayout>
             {/* A 10% margin on both sides on wide screens, so the list doesn't stretch across the whole monitor. */}
             <div className="w-full lg:px-[10%] space-y-6">
-                {/* Header bar. Desktop: title, status filters, search (right), Nieuw +. On narrow screens it wraps into
-                    rows: title + Nieuw, then search, then the filters. */}
+                {/* Header bar. Desktop: title, status filters, search, Nieuw + and the lijst/kalender switch in the corner.
+                    On narrow screens it wraps into rows: title + Nieuw + switch, then search, then the filters. */}
                 <div className="flex flex-wrap items-center gap-3 pb-4 border-b border-zinc-800/80">
                     <h2 className="text-xl font-bold text-white tracking-tight mr-2 order-1">
                         Evenementen
                     </h2>
 
-                    <div className="relative order-3 w-full lg:w-64 lg:ml-auto">
+                    <form onSubmit={zoekOp} role="search" className="relative order-3 w-full lg:w-64 lg:ml-auto">
                         <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Zoek op naam of code..."
+                            placeholder={weergave === 'kalender' ? 'Zoek en druk op Enter...' : 'Zoek op naam of code...'}
                             aria-label="Zoek evenement"
                             className="w-full pl-9 pr-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500 transition-colors"
                         />
@@ -93,15 +137,15 @@ export default function Evenementen({ evenementen = [] }: Props) {
                             <circle cx="11" cy="11" r="8" />
                             <line x1="21" y1="21" x2="16.65" y2="16.65" />
                         </svg>
-                    </div>
+                    </form>
 
                     <div role="group" aria-label="Status" className="order-4 lg:order-2 w-full lg:w-auto flex gap-0.5 p-[3px] bg-zinc-950 border border-zinc-800 rounded-xl">
                         {(
                             [
-                                { waarde: 'all', label: 'Alle', aantal: evenementen.length, kleur: 'bg-zinc-900/80 text-zinc-400' },
+                                { waarde: 'alle', label: 'Alle', aantal: evenementen.length, kleur: 'bg-zinc-900/80 text-zinc-400' },
                                 { waarde: 'open', label: 'Open', aantal: openCount, kleur: 'bg-emerald-950/80 text-emerald-400' },
                                 { waarde: 'gepland', label: 'Gepland', aantal: geplandCount, kleur: 'bg-blue-950/80 text-blue-400' },
-                                { waarde: 'closed', label: 'Gesloten', aantal: closedCount, kleur: 'bg-zinc-900/80 text-zinc-400' },
+                                { waarde: 'gesloten', label: 'Gesloten', aantal: closedCount, kleur: 'bg-zinc-900/80 text-zinc-400' },
                             ] as const
                         ).map(({ waarde, label, aantal, kleur }) => (
                             <button
@@ -125,14 +169,46 @@ export default function Evenementen({ evenementen = [] }: Props) {
                         ))}
                     </div>
 
-                    <button
-                        onClick={() => setShowModal(true)}
-                        className="order-2 lg:order-4 ml-auto lg:ml-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-semibold text-sm transition-all shadow-md shadow-purple-950/40"
-                    >
-                        <span>Nieuw</span>
-                        <span className="text-base leading-none">+</span>
-                    </button>
+                    <div className="order-2 lg:order-4 ml-auto lg:ml-0 flex items-center gap-3">
+                        <button
+                            onClick={() => setShowModal(true)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-semibold text-sm transition-all shadow-md shadow-purple-950/40"
+                        >
+                            <span>Nieuw</span>
+                            <span className="text-base leading-none">+</span>
+                        </button>
+
+                        <div role="group" aria-label="Weergave" className="flex gap-0.5 p-[3px] bg-zinc-950 border border-zinc-800 rounded-xl">
+                            {(
+                                [
+                                    { waarde: 'kalender', label: 'Kalender', pad: <><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></> },
+                                    { waarde: 'lijst', label: 'Lijst', pad: <><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></> },
+                                ] as const
+                            ).map(({ waarde, label, pad }) => (
+                                <button
+                                    key={waarde}
+                                    type="button"
+                                    onClick={() => kiesWeergave(waarde)}
+                                    aria-pressed={weergave === waarde}
+                                    title={label}
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[9px] text-xs font-semibold transition-all ${
+                                        weergave === waarde ? 'bg-purple-950/80 text-purple-200' : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
+                                    }`}
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" viewBox="0 0 24 24" aria-hidden="true">
+                                        {pad}
+                                    </svg>
+                                    <span className="hidden sm:inline">{label}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
                 </div>
+
+                {weergave === 'kalender' && evenementen.length > 0 ? (
+                    <EvenementenKalender evenementen={evenementen} filter={filterStatus} zoekOpdracht={zoekOpdracht} zoekTekst={searchQuery} onNieuwOpDag={nieuwOpDag} />
+                ) : (
+                <>
 
                     {/* Cards Container */}
                     {filteredEvents.length === 0 ? (
@@ -203,6 +279,8 @@ export default function Evenementen({ evenementen = [] }: Props) {
                             ))}
                         </div>
                     )}
+                </>
+                )}
             </div>
             {showModal && (
                 <div

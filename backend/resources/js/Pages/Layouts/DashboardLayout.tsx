@@ -21,8 +21,7 @@ interface NavItem {
 
 /** Commercial side: organisatoren run their own evenementen. */
 const ORGANISATOR_NAV: NavItem[] = [
-    { href: '/dashboard', label: 'Overzicht' },
-    { href: '/dashboard/evenementen', label: 'Mijn evenementen' },
+    { href: '/dashboard/evenementen', label: 'Evenementen' },
     { href: '/dashboard/account', label: 'Account' },
 ];
 
@@ -47,7 +46,7 @@ export default function DashboardLayout({children }: DashboardLayoutProps) {
     // Same login for both sides; the rol decides which one you see.
     const isBeheer = user?.rol === 'admin';
     const nav = isBeheer ? BEHEER_NAV : ORGANISATOR_NAV;
-    const startPagina = isBeheer ? '/beheer' : '/dashboard';
+    const startPagina = isBeheer ? '/beheer' : '/dashboard/evenementen';
     const pad = url.split('?')[0];
 
     const [dropdownOpen, setDropdownOpen] = useState(false);

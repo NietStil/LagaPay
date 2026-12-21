@@ -1,7 +1,8 @@
 import React from 'react';
 import { useForm } from '@inertiajs/react';
 import BeheerLayout from '../Layouts/BeheerLayout';
-import { OpenBadge, OpenSchakelaar, Rol, RolKiezer, datum, invoer, kaart, volledigeNaam } from '../../Components/Beheer/BeheerOnderdelen';
+import { StatusBadge, evenementStatus } from '../../Components/Evenementen/EvenementStatus';
+import { OpenSchakelaar, Rol, RolKiezer, datum, invoer, kaart, volledigeNaam } from '../../Components/Beheer/BeheerOnderdelen';
 import type { BeheerGebruiker } from './types';
 
 interface Props {
@@ -80,7 +81,7 @@ export default function Instellingen({ beheerders, evenementen, rollen }: Props)
                                 <div className="min-w-0">
                                     <p className="text-sm font-semibold text-white truncate">{e.naam}</p>
                                     <p className="text-xs text-zinc-500 flex items-center gap-2">
-                                        <OpenBadge open={e.open} />
+                                        <StatusBadge status={evenementStatus(e)} />
                                         {datum(e.start_datum)} – {datum(e.eind_datum)}
                                     </p>
                                 </div>

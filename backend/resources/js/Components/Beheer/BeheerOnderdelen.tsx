@@ -52,15 +52,6 @@ export function VerwijderdBadge({ op }: { op: string }) {
     );
 }
 
-export function OpenBadge({ open }: { open: boolean }) {
-    return (
-        <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${open ? 'text-emerald-400' : 'text-zinc-500'}`}>
-            <span className={`w-1.5 h-1.5 rounded-full ${open ? 'bg-emerald-400' : 'bg-zinc-600'}`} />
-            {open ? 'open' : 'dicht'}
-        </span>
-    );
-}
-
 /** Changes a gebruiker's rol. Taking a rol away (lower rol) asks first. Not for yourself or a deleted account. */
 export function RolKiezer({ gebruiker }: { gebruiker: { id: number; rol: Rol; voornaam: string; tussenvoegsels?: string | null; achternaam: string; verwijderd_op?: string | null } }) {
     const { auth } = usePage().props as unknown as { auth: { user: { id: number } } };

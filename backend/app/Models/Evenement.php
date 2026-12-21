@@ -113,6 +113,30 @@ class Evenement extends Model
         $this->gegevenTerminalCode = $code;
     }
 
+    /**
+     * Status as the dashboard shows it (resources/js/Components/Evenementen/EvenementStatus.tsx): open = open and
+     * started, gepland = open but the start_datum is still to come, gesloten = not open. Only for display and
+     * sorting: a gepland evenement still sells tickets and lets people join.
+     */
+    public function scopeNuOpen(Builder $query): Builder
+    {
+        return $query->where('open', true)->where('start_datum', '<=', now());
+    }
+
+    public function scopeGepland(Builder $query): Builder
+    {
+        return $query->where('open', true)->where('start_datum', '>', now());
+    }
+
+    /** Open first, then gepland, then gesloten. */
+    public function scopeOpStatus(Builder $query): Builder
+    {
+        return $query->orderByRaw(
+            'case when evenementen.open = ? and evenementen.start_datum <= ? then 0 when evenementen.open = ? then 1 else 2 end',
+            [true, now(), true],
+        );
+    }
+
     /** The evenement with this join code. */
     public function scopeMetCode(Builder $query, string $code): Builder
     {

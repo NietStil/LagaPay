@@ -50,7 +50,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
 
     Route::middleware(HeeftWebToegang::class)->group(function() {
-        // The commercial side, organisatoren only (an admin is sent to /beheer): Overzicht, Mijn evenementen, Account.
+        // The commercial side, organisatoren only (an admin is sent to /beheer): Mijn evenementen (lijst or kalender; /dashboard leads there), Account.
         Route::middleware(AlleenOrganisator::class)->group(function () {
             Route::get('/dashboard', [DashboardController::class, 'overzicht'])->name('dashboard');
             Route::get('/dashboard/evenementen', [DashboardController::class, 'index'])->name('evenementen');

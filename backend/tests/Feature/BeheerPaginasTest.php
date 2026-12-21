@@ -91,7 +91,8 @@ class BeheerPaginasTest extends TestCase
         $organisator = $this->gebruiker('organizator');
         $this->gebruiker('gebruiker', ['verwijderd_op' => now()]);
 
-        $open = Evenement::factory()->create(['open' => true, 'gebruiker' => $organisator->id]);
+        $open = Evenement::factory()->create(['open' => true, 'gebruiker' => $organisator->id, 'start_datum' => now()->subDay()]);
+        $gepland = Evenement::factory()->create(['open' => true, 'gebruiker' => $organisator->id, 'start_datum' => now()->addWeek()]);
         Evenement::factory()->create(['open' => false, 'gebruiker' => $organisator->id]);
         Groep::factory()->create(['evenement_id' => $open->id]);
 
@@ -106,15 +107,19 @@ class BeheerPaginasTest extends TestCase
                 ->where('totalen.admins', 1)
                 ->where('totalen.organisatoren', 1)
                 ->where('totalen.verwijderd', 1)
-                ->where('totalen.evenementen', 2)
+                ->where('totalen.evenementen', 3)
+                // Open but not started yet counts as gepland, not open.
                 ->where('totalen.evenementen_open', 1)
+                ->where('totalen.evenementen_gepland', 1)
                 ->where('totalen.groepen', 1)
                 ->where('totalen.opwaarderingen', 2)
                 ->where('totalen.opgewaardeerd_euro', 25.5)
                 // New accounts get created_at (Gebruiker::booted), so they count as recent.
                 ->where('recent.gebruikers_7', fn ($aantal) => $aantal >= 3)
-                ->has('perEvenement', 2)
+                ->has('perEvenement', 3)
+                // Open first, then gepland, then gesloten.
                 ->where('perEvenement.0.id', $open->id)
+                ->where('perEvenement.1.id', $gepland->id)
                 ->where('perEvenement.0.organisator.id', $organisator->id)
                 ->where('perEvenement.0.groepen_count', 1)
             );

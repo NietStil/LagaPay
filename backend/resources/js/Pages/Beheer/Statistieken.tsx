@@ -1,6 +1,7 @@
 import React from 'react';
 import BeheerLayout from '../Layouts/BeheerLayout';
-import { OpenBadge, euro, getal, kaart, th, td, LegeRij, volledigeNaam } from '../../Components/Beheer/BeheerOnderdelen';
+import { StatusBadge, evenementStatus } from '../../Components/Evenementen/EvenementStatus';
+import { euro, getal, kaart, th, td, LegeRij, volledigeNaam } from '../../Components/Beheer/BeheerOnderdelen';
 import type { BeheerEvenement } from './types';
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
         verwijderd: number;
         evenementen: number;
         evenementen_open: number;
+        evenementen_gepland: number;
         groepen: number;
         transacties: number;
         opwaarderingen: number;
@@ -49,7 +51,7 @@ export default function Statistieken({ totalen, recent, perEvenement }: Props) {
                 <Tegel
                     label="Evenementen"
                     waarde={getal(totalen.evenementen)}
-                    onder={`${getal(totalen.evenementen_open)} open · ${getal(totalen.evenementen - totalen.evenementen_open)} dicht · ${getal(totalen.groepen)} groepen`}
+                    onder={`${getal(totalen.evenementen_open)} open · ${getal(totalen.evenementen_gepland)} gepland · ${getal(totalen.evenementen - totalen.evenementen_open - totalen.evenementen_gepland)} gesloten`}
                 />
                 <Tegel label="Opgewaardeerd" waarde={euro(totalen.opgewaardeerd_euro)} onder={`${getal(totalen.opwaarderingen)} betaalde opwaarderingen`} />
                 <Tegel label="Transacties" waarde={getal(totalen.transacties)} onder={`${getal(recent.transacties_30)} in de laatste 30 dagen`} />
@@ -75,7 +77,7 @@ export default function Statistieken({ totalen, recent, perEvenement }: Props) {
                                         <td className={td}>
                                             <span className="font-semibold text-white">{e.naam}</span>
                                             <div className="flex items-center gap-2 mt-0.5">
-                                                <OpenBadge open={e.open} />
+                                                <StatusBadge status={evenementStatus(e)} />
                                                 <span className="text-xs text-zinc-500">{e.organisator ? volledigeNaam(e.organisator) : '—'}</span>
                                             </div>
                                         </td>
