@@ -1,8 +1,9 @@
 // Screens 10 + 12 — Kaart koppelen (KaartKoppelen.dc.html / KaartKoppelenGroep.dc.html).
 // Params: id, terug = 'groep' when opened from the Groep page (back goes there), otherwise the Persoonlijk page.
 // I have one kaart per evenement; it pays from my betaalbron (the Persoonlijk|Groep side I last switched to).
-// The scan part (rings + "Scan je kaart") is only the design: reading NFC tags isn't built yet. Until then a kaart
-// is linked by picking one of my persoonlijke kaarten from the list at the bottom.
+// Scanning reads only the kaart's NFC UID (lib/nfc.ts) and links it (POST .../kaarten/scan): Android reads while the
+// screen is open, iOS with the "Scan kaart" button (system sheet). Expo Go and web can't read NFC (development build
+// needed), they show a note. A kaart can also be linked by picking one of my persoonlijke kaarten from the list.
 
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
@@ -15,6 +16,7 @@ import {
   Icon,
   IconBox,
   LoadingState,
+  NfcScanStatus,
   ScanRingen,
   Screen,
   ScreenHeader,
@@ -23,10 +25,17 @@ import {
   kleuren,
 } from '@/components/lagapay';
 import { useApiData } from '@/hooks/use-api-data';
-import { foutmelding, getEvenementKaarten, getEvenementOverzicht, koppelPersoonlijkeKaart } from '@/lib/api/lagapay';
+import {
+  foutmelding,
+  getEvenementKaarten,
+  getEvenementOverzicht,
+  koppelGescandeKaart,
+  koppelPersoonlijkeKaart,
+} from '@/lib/api/lagapay';
 import type { Kaart } from '@/lib/api/types';
 import { maskUid } from '@/lib/format';
 import { meld } from '@/lib/melding';
+import { useKaartScanner } from '@/lib/nfc';
 
 /** The evenement (naam, open) plus my kaart. */
 async function laad(evenementId: string) {
@@ -43,6 +52,29 @@ export default function KoppelenScreen() {
   /** Id of the kaart being linked. */
   const [bezig, setBezig] = useState<number | null>(null);
   const [fout, setFout] = useState<string | null>(null);
+  /** A scanned kaart is being linked. */
+  const [scanBezig, setScanBezig] = useState(false);
+
+  const gescand = async (uid: string) => {
+    if (!data) return;
+    setScanBezig(true);
+    setFout(null);
+    try {
+      await koppelGescandeKaart(id, uid);
+      meld('Kaart gekoppeld', `Bij ${data.evenement.naam} betaal je nu met ${maskUid(uid.slice(-4))}.`);
+      // Stays bezig: no new read while going back.
+      goBack(terugHref);
+    } catch (err) {
+      // e.g. 409 kaart already registered (once only), 422 not a kaart UID.
+      setFout(foutmelding(err));
+      setScanBezig(false);
+    }
+  };
+
+  const scanner = useKaartScanner(gescand, {
+    actief: !!data?.evenement.open && bezig === null && !scanBezig,
+    melding: 'Houd je kaart of polsband tegen de bovenkant van je telefoon',
+  });
 
   const kop = (subtitle?: string) => (
     <ScreenHeader title="Kaart koppelen" subtitle={subtitle} fallbackHref={terugHref} />
@@ -62,7 +94,7 @@ export default function KoppelenScreen() {
   const huidig = kaarten.kaart;
 
   const koppel = async (kaart: Kaart) => {
-    if (bezig !== null) return;
+    if (bezig !== null || scanBezig) return;
     setBezig(kaart.id);
     setFout(null);
     try {
@@ -93,6 +125,13 @@ export default function KoppelenScreen() {
           <Text className="mt-2.5 px-6 text-center text-[15px] leading-[22px] text-zinc-400">
             Houd de kaart of polsband tegen de achterkant van je telefoon.
           </Text>
+          <NfcScanStatus
+            status={scanner.status}
+            bezig={scanBezig}
+            handmatig={scanner.handmatig}
+            onScan={() => void scanner.scan()}
+            onOpnieuw={scanner.opnieuw}
+          />
           {huidig ? (
             <Text className="mt-3 text-[13px] text-zinc-500">
               Huidige kaart: <Text className="font-mono">{maskUid(huidig.uid_laatste4)}</Text>
@@ -118,7 +157,7 @@ export default function KoppelenScreen() {
                     kaart={kaart}
                     gekoppeld={huidig?.id === kaart.id}
                     bezig={bezig === kaart.id}
-                    uit={bezig !== null}
+                    uit={bezig !== null || scanBezig}
                     onPress={() => koppel(kaart)}
                   />
                 ))}

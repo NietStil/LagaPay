@@ -8,8 +8,12 @@ use App\Models\Kaart;
 use App\Models\KaartKoppeling;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 
 class KaartService {
+    private const AL_GEREGISTREERD = 'Deze kaart is al geregistreerd en kan niet opnieuw gebruikt worden.';
+
     public function __construct(
         protected Weergave $weergave,
     ) {}
@@ -74,6 +78,54 @@ class KaartService {
         }
 
         return $this->evenementKaarten($gebruiker, $evenement);
+    }
+
+    /**
+     * Registers the kaart with this NFC UID (scanned in the app) as a new tijdelijke kaart of mine and links it as my
+     * kaart in this evenement, replacing the previous one. Only the UID is used, nothing stored on the kaart itself.
+     * A kaart can be registered once: a UID that is already in kaarten (anyone's, mine included) is refused.
+     *
+     * @param string $uid normalized, see normaliseerUid()
+     * @throws \DomainException evenement gesloten (403) or kaart already registered (409), code = HTTP status
+     */
+    public function koppelGescand(Gebruiker $gebruiker, Evenement $evenement, string $uid): array {
+        if (! $evenement->open) {
+            throw new \DomainException('Dit evenement is gesloten.', 403);
+        }
+
+        if (Kaart::where('uid', $uid)->exists()) {
+            throw new \DomainException(self::AL_GEREGISTREERD, 409);
+        }
+
+        try {
+            DB::transaction(function () use ($gebruiker, $evenement, $uid) {
+                $kaart = Kaart::create([
+                    'uid'          => $uid,
+                    'type'         => Kaart::TYPE_TIJDELIJK,
+                    'gebruiker_id' => $gebruiker->id,
+                ]);
+
+                KaartKoppeling::updateOrCreate(
+                    ['gebruiker_id' => $gebruiker->id, 'evenement_id' => $evenement->id],
+                    ['kaart_id' => $kaart->id, 'actief' => true],
+                );
+            });
+        } catch (UniqueConstraintViolationException) {
+            // The same kaart scanned at the same moment by someone else: the unique uid index stops the second one.
+            throw new \DomainException(self::AL_GEREGISTREERD, 409);
+        }
+
+        return $this->evenementKaarten($gebruiker, $evenement);
+    }
+
+    /**
+     * The UID as stored: uppercase hex without separators ("04:a2:b3…" → "04A2B3…"), or null when it isn't an NFC
+     * UID of 4, 7 or 10 bytes (ISO 14443-3A).
+     */
+    public static function normaliseerUid(string $uid): ?string {
+        $hex = strtoupper(preg_replace('/[^0-9a-fA-F]/', '', $uid) ?? '');
+
+        return in_array(strlen($hex), [8, 14, 20], true) ? $hex : null;
     }
 
     /** The permanente kaart (profiel): my most recent kaart of type persoonlijk. */

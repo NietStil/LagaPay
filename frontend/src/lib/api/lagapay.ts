@@ -117,6 +117,12 @@ export async function koppelPersoonlijkeKaart(evenementId: number | string, kaar
   return res.data;
 }
 
+/** Registers the kaart with this NFC UID (read by lib/nfc.ts) as my kaart of this evenement; 409 when it was registered before. */
+export async function koppelGescandeKaart(evenementId: number | string, uid: string): Promise<EvenementKaarten> {
+  const res = await apiClient.post(`/evenementen/${evenementId}/kaarten/scan`, { uid });
+  return res.data;
+}
+
 export async function getMijnTickets(): Promise<MijnTickets> {
   const res = await apiClient.get('/tickets');
   return res.data;

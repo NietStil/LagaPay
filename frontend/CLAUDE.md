@@ -49,12 +49,12 @@ src/
     account-verwijderen.tsx     Account verwijderen (DELETE /profiel, then logout)
     evenement/[id]/_layout.tsx  Stack for one evenement (no headers)
     evenement/[id]/index.tsx    Overzicht persoonlijk (open/gesloten)  ⇄  groep.tsx (Groep)
-    evenement/[id]/koppelen.tsx Kaart koppelen ?soort=persoonlijk|groep (NFC scan design, no NFC yet) · opwaarderen.tsx ?voor=persoonlijk|groep
     evenement/[id]/transacties.tsx, tickets.tsx (Tickets kopen), mijn-tickets.tsx (swipeable rotating ticket QR codes, made offline by lib/ticket-qr.ts)
+    evenement/[id]/koppelen.tsx Kaart koppelen: NFC scan (UID only) or pick a persoonlijke kaart · opwaarderen.tsx ?voor=persoonlijk|groep
   components/lagapay/           Shared LagaPay UI, import from '@/components/lagapay' (index.ts barrel):
                                 Screen, ScreenHeader, TabTitle, BackButton, Icon, Card, ListRow, IconBox, Tile,
                                 InfoNote, HeroCard, Button/HeroButton, Pill/StatusPill, SegmentedTabs/EvenementTabs,
-                                SectionLabel, Timeline, Avatar, Loading/Error/EmptyState, ErrorBanner, LagaTabBar, kleuren
+                                SectionLabel, Timeline, Avatar, Loading/Error/EmptyState, ErrorBanner, LagaTabBar, NfcScanStatus, kleuren
   components/                   Expo template leftovers (themed-text, animated-icon, app-tabs, ...)
   context/auth-context.tsx      AuthProvider / useAuth
   hooks/use-api-data.ts         useApiData(fetcher, deps): load on focus, refetch on refocus, reload/refresh
@@ -63,6 +63,7 @@ src/
   lib/format.ts                 Dutch date/money/munten formatting (hand-rolled, no Intl)
   lib/melding.ts                meld / bevestig / nietBeschikbaar: LagaPay-styled pop-ups, shown by <MeldingHost /> (components/lagapay/melding-host.tsx) in the root layout
   lib/links.ts                  parseLagaPayLink (QR / shared link → /e/{code} | /g/{code} | /t/{code} | /m/{code} | /k/{code})
+  lib/nfc.ts                    useKaartScanner: reads a kaart's NFC UID (react-native-nfc-manager, lazy-loaded)
   lib/pending-link.ts           Join link opened while logged out, continued after login
   lib/deelnemen.ts              openEvenementLink / openGroepLink: where a link leads (evenement, groep or tickets)
   constants/theme.ts            Template theme constants (not used by the LagaPay screens)
@@ -82,7 +83,8 @@ app-design/                     Design screens (*.dc.html), README (spec) and AP
 - **Link codes** (tickets, munten, evenement/groep/terminal) are sent in the request body, never in the URL (`lib/api/lagapay.ts`), so they stay out of server logs. Ticket and munten links are stored only as a hash: never expect to get one back from the API after it was made.
 - **Deep links**: `lagapay://e/{code}` / `https://lagapay.nl/e/{code}` (and `/g/`) open `e/[code].tsx` / `g/[code].tsx`. Opened while logged out, the guard stores the path (`lib/pending-link.ts`, AsyncStorage, 1h) and continues there after login/registration. Universal Links (iOS) / App Links (Android): `app.json` has `ios.associatedDomains` and `android.intentFilters` (autoVerify) for `https://lagapay.nl` `/e/{15-char code}` (not the website's `/e/{code}/tickets` pages) and `/g/`, `/t/`, `/m/`, `/k/`; the backend serves `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` (`Web\AppLinksController`, 404 until `LAGAPAY_APPLE_TEAM_ID` / `LAGAPAY_ANDROID_SHA256` are set). App ID is `nl.lagapay.app` on both platforms (must match backend `lagapay.android_package` / `ios_bundle_id`). Changing paths: update both `app.json` and the controller; needs a new native build.
 - **Data loading**: screens use `useApiData` with `Screen onRefresh/refreshing`, `LoadingState`, `ErrorState`.
-- **Payments**: no Mollie yet. Opwaarderen and tickets kopen are test betalingen (booked straight away, backend flag `lagapay.is_local`); terugstorten calls `nietBeschikbaar(...)`. NFC is out of scope: Kaart koppelen (opened from "Kaarten" / "Groepskaart") shows the scan design, but only "Gebruik mijn permanente kaart" links a kaart.
+- **Payments**: no Mollie yet. Opwaarderen and tickets kopen are test betalingen (booked straight away, backend flag `lagapay.is_local`); terugstorten calls `nietBeschikbaar(...)`.
+- **NFC**: only the kaart's UID is used (ISO 14443-3A, e.g. MIFARE Ultralight C); no keys, no NDEF, nothing written. `useKaartScanner` (`lib/nfc.ts`) reads in the background on Android while the screen is focused and `actief`; iOS reads in a system sheet via the "Scan kaart" button (`NfcScanStatus`). Used by Kaart koppelen (`POST .../kaarten/scan`) and terminal Afrekenen (`POST /terminals/{id}/afrekenen` with `kaart_uid`).
 
 ## Gotchas
 
@@ -95,4 +97,5 @@ app-design/                     Design screens (*.dc.html), README (spec) and AP
 - `tailwind.config.js` `content` covers `src/app`, `src/components`, `src/lib`, `src/hooks`; add new directories if they contain `className` usage.
 - ESLint is not installed: `npm run lint` (`expo lint`) prompts to install `eslint` + `eslint-config-expo`.
 - Much of `src/components/` outside `lagapay/` is Expo template code; `app-tabs.web.tsx` still links to `/explore` and is the one known `tsc` error.
+- NFC needs a development build (`npx expo run:android` / EAS): Expo Go and web have no `react-native-nfc-manager` native module; `lib/nfc.ts` then reports `geen-module` instead of crashing.
 - Expo APIs differ from older versions – check https://docs.expo.dev/versions/v57.0.0/ before using them (see AGENTS.md).
