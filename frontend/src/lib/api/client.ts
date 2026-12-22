@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as Device from 'expo-device';
+import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 let BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:1510';
@@ -30,6 +31,19 @@ if (Platform.OS === 'android' && !Device.isDevice && IS_LOCAL) {
         .replace('laga.test', '10.0.2.2')
         .replace('localhost', '10.0.2.2')
         .replace('127.0.0.1', '10.0.2.2');
+}
+
+// 4. On a physical phone (Expo Go or a dev build), "localhost" / "*.test" mean nothing (localhost is the phone
+//    itself). Use the computer the app was loaded from instead: the host of the Metro server (hostUri, e.g.
+//    "192.168.1.20:8081"). Only for those names, so an IP set in EXPO_PUBLIC_API_URL is kept, and only when Metro's
+//    host is a LAN IP: a tunnel (*.exp.direct) doesn't forward the backend's port, and with USB (adb reverse) it is
+//    127.0.0.1, where localhost already works. The Host header (api.localhost / api.lagapay.test) still tells
+//    Laravel it's the API subdomain.
+if (Platform.OS !== 'web' && Device.isDevice && /^https?:\/\/([^/:]*localhost|127\.0\.0\.1|[^/:]*\.test)(:|\/|$)/.test(BASE_URL)) {
+    const metroHost = (Constants.expoConfig?.hostUri ?? '').split(':')[0];
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(metroHost) && !metroHost.startsWith('127.')) {
+        BASE_URL = BASE_URL.replace(/^(https?:\/\/)[^/:]+/, `$1${metroHost}`);
+    }
 }
 
 const DOMAIN = new URL(BASE_URL).origin;

@@ -10,6 +10,8 @@ export const unstable_settings = {
 export default function TabsLayout() {
   return (
     <Tabs
+      // Back from another tab goes to the anchor (Evenementen); "firstRoute" would go to Tickets, the first tab.
+      backBehavior="initialRoute"
       tabBar={(props) => <LagaTabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: kleuren.zinc950 } }}
     >

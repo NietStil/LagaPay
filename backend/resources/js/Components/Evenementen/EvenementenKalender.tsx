@@ -21,7 +21,7 @@ const BALK: Record<EvenementStatus, { rust: string; actief: string }> = {
     gesloten: { rust: 'bg-zinc-800 text-zinc-400 border-zinc-700', actief: 'bg-zinc-600 text-zinc-50 border-zinc-400' },
 };
 
-const WEEKDAGEN = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];   
+const WEEKDAGEN = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
 const DAG = 24 * 60 * 60 * 1000;
 
 /** Midnight (local time) of that day. */
