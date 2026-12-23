@@ -26,14 +26,14 @@ function modulePad(value: string): { pad: string; zijde: number } {
   return { pad, zijde: modules.size + MARGE * 2 };
 }
 
-/** QR code drawn with react-native-svg (zinc-950 on white), works on iOS, Android and web. */
+/** QR code drawn with react-native-svg (bg on white), works on iOS, Android and web. */
 export function QrCode({ value, size = 220 }: QrCodeProps) {
   const { pad, zijde } = modulePad(value);
   return (
     <View accessibilityRole="image" accessibilityLabel="QR-code" style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox={`0 0 ${zijde} ${zijde}`}>
         <Rect width={zijde} height={zijde} fill="#ffffff" />
-        <Path d={pad} fill={kleuren.zinc950} />
+        <Path d={pad} fill={kleuren.bg} />
       </Svg>
     </View>
   );

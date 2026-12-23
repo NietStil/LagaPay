@@ -39,7 +39,7 @@ export default function Evenementen({ evenementen, filters }: Props) {
                     <select
                         value={filters.sorteer}
                         onChange={(e) => sorteer(e.target.value)}
-                        className="bg-zinc-950 border border-zinc-800 rounded-xl text-sm text-zinc-200 px-3 py-2 focus:outline-none focus:border-purple-500"
+                        className="bg-ocean-bg border border-ocean-rand rounded-xl text-sm text-ocean-tekst px-3 py-2 focus:outline-none focus:border-ocean-accent"
                         aria-label="Sorteer"
                     >
                         <option value="status">Sorteer: open eerst</option>
@@ -52,7 +52,7 @@ export default function Evenementen({ evenementen, filters }: Props) {
             <div className={`${kaart} overflow-hidden`}>
                 <div className="overflow-x-auto">
                     <table className="w-full">
-                        <thead className="border-b border-zinc-800">
+                        <thead className="border-b border-ocean-lijn">
                             <tr>
                                 <th className={th}>Open</th>
                                 <th className={th}>Evenement</th>
@@ -64,7 +64,7 @@ export default function Evenementen({ evenementen, filters }: Props) {
                                 <th className={th}>Opgewaardeerd</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-zinc-800/70">
+                        <tbody className="divide-y divide-ocean-lijn/70">
                             {evenementen.length === 0 && <LegeRij kolommen={KOLOMMEN} tekst="Geen evenementen gevonden." />}
                             {evenementen.map((e) => (
                                 <EvenementRij key={e.id} evenement={e} open={openId === e.id} wissel={() => setOpenId(openId === e.id ? null : e.id)} />
@@ -82,21 +82,21 @@ function EvenementRij({ evenement: e, open, wissel }: { evenement: BeheerEveneme
 
     return (
         <>
-            <tr onClick={wissel} className={`cursor-pointer select-none transition-colors ${open ? 'bg-zinc-900/90 border-l-4 border-l-purple-500' : 'hover:bg-zinc-800/30'}`}>
+            <tr onClick={wissel} className={`cursor-pointer select-none transition-colors ${open ? 'bg-ocean-vlak/90 border-l-4 border-l-ocean-accent' : 'hover:bg-ocean-lijn/30'}`}>
                 <td className={td} onClick={(ev) => ev.stopPropagation()}>
                     <OpenSchakelaar evenement={e} />
                 </td>
                 <td className={td}>
                     <span className="flex items-center gap-2">
                         <Chevron open={open} />
-                        <span className="font-semibold text-white">{e.naam}</span>
+                        <span className="font-semibold text-ocean-tekst">{e.naam}</span>
                         <StatusBadge status={evenementStatus(e)} />
                     </span>
                 </td>
                 <td className={td}>
-                    {e.organisator ? <span className={e.organisator.verwijderd_op ? 'text-zinc-500 line-through' : ''}>{volledigeNaam(e.organisator)}</span> : '—'}
+                    {e.organisator ? <span className={e.organisator.verwijderd_op ? 'text-ocean-zacht line-through' : ''}>{volledigeNaam(e.organisator)}</span> : '—'}
                 </td>
-                <td className={`${td} text-zinc-400 whitespace-nowrap`}>
+                <td className={`${td} text-ocean-zacht whitespace-nowrap`}>
                     {datum(e.start_datum)} – {datum(e.eind_datum)}
                 </td>
                 <td className={td}>{getal(e.deelnemers_count)}</td>
@@ -107,20 +107,20 @@ function EvenementRij({ evenement: e, open, wissel }: { evenement: BeheerEveneme
 
             {open && (
                 <UitklapPaneel kolommen={KOLOMMEN}>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">Tickets</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-ocean-zacht mb-1">Tickets</p>
                     {!details.data ? (
                         <Laden fout={details.fout} />
                     ) : details.data.tickets.length === 0 ? (
-                        <p className="text-xs text-zinc-500 py-2">Dit evenement heeft geen tickets.</p>
+                        <p className="text-xs text-ocean-zacht py-2">Dit evenement heeft geen tickets.</p>
                     ) : (
-                        <ul className="divide-y divide-zinc-800/70 max-w-2xl">
+                        <ul className="divide-y divide-ocean-lijn/70 max-w-2xl">
                             {details.data.tickets.map((t) => (
                                 <li key={t.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                                    <span className="text-zinc-200">
-                                        <span className="font-semibold text-white">{t.naam}</span> · {euro(t.prijs)}
-                                        {t.munten ? <span className="text-zinc-400"> · {getal(t.munten)} munten</span> : null}
+                                    <span className="text-ocean-tekst">
+                                        <span className="font-semibold text-ocean-tekst">{t.naam}</span> · {euro(t.prijs)}
+                                        {t.munten ? <span className="text-ocean-zacht"> · {getal(t.munten)} munten</span> : null}
                                     </span>
-                                    <span className="text-zinc-400 whitespace-nowrap">
+                                    <span className="text-ocean-zacht whitespace-nowrap">
                                         {getal(t.verkocht)}
                                         {t.capaciteit ? ` / ${getal(t.capaciteit)}` : ''} verkocht · {getal(t.gebruikt)} gebruikt
                                     </span>

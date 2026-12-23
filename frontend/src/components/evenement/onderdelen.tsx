@@ -4,8 +4,8 @@ import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 
 import {
-  Button,
   EvenementTabs,
+  HeroButton,
   Icon,
   ListRow,
   ScreenHeader,
@@ -22,8 +22,6 @@ export interface EvenementKopProps {
   /** Leave out while loading, after an error or while redirecting to Groep: only the back button is shown. */
   evenement?: EvenementBasis;
   actief: PersoonlijkGroep;
-  /** My kaart of this evenement (null = none linked). The Kaart row shows once the evenement is loaded and open. */
-  kaart?: Kaart | null;
 }
 
 const KAART_STATUS: Record<KaartStatus, string> = {
@@ -38,13 +36,11 @@ function kaartOmschrijving(kaart: Kaart | null): string {
 }
 
 /**
- * Header (naam, datums, Open/Gesloten pill), my Kaart row (one kaart per evenement, so above the tabs) and the
- * Persoonlijk | Groep tabs. Without `evenement` (loading, error, or still finding out whether the evenement opens
- * on Persoonlijk or Groep) only the back button shows, so the tabs never flip from Persoonlijk to Groep.
+ * Header (naam, datums, "Gesloten" when it is) and the Persoonlijk | Groep tabs. Without `evenement` (loading,
+ * error, or still finding out whether the evenement opens on Persoonlijk or Groep) only the back button shows, so
+ * the tabs never flip from Persoonlijk to Groep.
  */
-export function EvenementKop({ evenementId, evenement, actief, kaart }: EvenementKopProps) {
-  const terug = actief === 'groep' ? '?terug=groep' : '';
-
+export function EvenementKop({ evenementId, evenement, actief }: EvenementKopProps) {
   if (!evenement) {
     return <ScreenHeader backLabel="Terug naar evenementen" />;
   }
@@ -54,19 +50,23 @@ export function EvenementKop({ evenementId, evenement, actief, kaart }: Evenemen
       <ScreenHeader
         title={evenement.naam}
         subtitle={formatDatumBereik(evenement.start_datum, evenement.eind_datum)}
-        right={<StatusPill status={evenement.open ? 'open' : 'gesloten'} />}
+        right={evenement.open ? undefined : <StatusPill status="gesloten" />}
         backLabel="Terug naar evenementen"
       />
-      {evenement.open && kaart !== undefined ? (
-        <ListRow
-          icon="card"
-          title="Kaart"
-          subtitle={kaartOmschrijving(kaart)}
-          onPress={() => router.push(`/evenement/${evenementId}/koppelen${terug}`)}
-        />
-      ) : null}
       <EvenementTabs evenementId={evenementId} pair="overzicht" active={actief} />
     </>
+  );
+}
+
+/** My kaart of this evenement (null = none linked), under the saldo on both tabs. Only for an open evenement. */
+export function KaartRij({ evenementId, kaart, actief }: { evenementId: string; kaart: Kaart | null; actief: PersoonlijkGroep }) {
+  return (
+    <ListRow
+      icon="card"
+      title="Kaart"
+      subtitle={kaartOmschrijving(kaart)}
+      onPress={() => router.push(`/evenement/${evenementId}/koppelen${actief === 'groep' ? '?terug=groep' : ''}`)}
+    />
   );
 }
 
@@ -77,12 +77,12 @@ export interface TerugstortKnopProps {
   notitie: string;
 }
 
-/** "Munten terugstorten" / "Aandeel terugstorten" inside the muted HeroCard of a gesloten evenement. */
+/** "Munten terugstorten" / "Aandeel terugstorten" inside the HeroCard of a gesloten evenement. */
 export function TerugstortKnop({ title, notitie }: TerugstortKnopProps) {
   return (
     <View>
-      <Button title={title} size="lg" onPress={() => nietBeschikbaar(title)} />
-      <Text className="mt-2.5 text-center text-xs text-zinc-400">{notitie}</Text>
+      <HeroButton title={title} onPress={() => nietBeschikbaar(title)} />
+      <Text className="mt-2.5 text-center text-sm text-ocean-zacht">{notitie}</Text>
     </View>
   );
 }
@@ -91,8 +91,8 @@ export function TerugstortKnop({ title, notitie }: TerugstortKnopProps) {
 export function GeenTerugstortNotitie() {
   return (
     <View className="flex-row items-center gap-2">
-      <Icon name="info" size={16} color={kleuren.zinc400} />
-      <Text className="flex-1 text-[13px] text-zinc-400">Dit evenement stort geen munten terug.</Text>
+      <Icon name="info" size={16} color={kleuren.zacht} />
+      <Text className="flex-1 text-sm text-ocean-zacht">Dit evenement stort geen munten terug.</Text>
     </View>
   );
 }

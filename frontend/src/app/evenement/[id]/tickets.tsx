@@ -147,16 +147,15 @@ export default function TicketsKopenScreen() {
         evenement.open ? (
           <View className="flex-row items-center justify-between gap-4">
             <View>
-              <Text className="text-xs text-zinc-400">
+              <Text className="text-sm text-ocean-zacht">
                 {aantalGekozen > 0
                   ? `Totaal · ${aantalGekozen} ${aantalGekozen === 1 ? 'ticket' : 'tickets'}`
                   : 'Totaal'}
               </Text>
-              <Text className="text-[22px] font-bold text-zinc-50">{formatEuro(totaalCenten / 100)}</Text>
+              <Text className="text-[22px] font-bold text-ocean-tekst">{formatEuro(totaalCenten / 100)}</Text>
             </View>
             <Button
               title="Afrekenen"
-              size="lg"
               className="max-w-[220px] flex-1"
               disabled={aantalGekozen === 0}
               loading={bezig}
@@ -223,8 +222,8 @@ function DeelnameStatus({ evenement, deelname }: { evenement: EvenementBasis; de
       <Card className="flex-row items-center gap-3 p-4">
         <IconBox icon="check" variant="accent" />
         <View className="min-w-0 flex-1">
-          <Text className="text-[15px] font-semibold text-zinc-50">Je hebt een ticket</Text>
-          <Text className="mt-0.5 text-[13px] text-zinc-400">
+          <Text className="text-[17px] font-semibold text-ocean-tekst">Je hebt een ticket</Text>
+          <Text className="mt-0.5 text-sm text-ocean-zacht">
             Laat je ticket scannen bij de ingang. Daarna doe je mee en kun je munten kopen.
           </Text>
         </View>
@@ -249,12 +248,12 @@ function DeelnameStatus({ evenement, deelname }: { evenement: EvenementBasis; de
       <View className="flex-row items-center gap-3">
         <IconBox icon="check" variant="accent" />
         <View className="min-w-0 flex-1">
-          <Text className="text-[15px] font-semibold text-zinc-50">Je ticket is gescand</Text>
-          <Text className="mt-0.5 text-[13px] text-zinc-400">Doe mee om je munten en kaart te gebruiken.</Text>
+          <Text className="text-[17px] font-semibold text-ocean-tekst">Je ticket is gescand</Text>
+          <Text className="mt-0.5 text-sm text-ocean-zacht">Doe mee om je munten en kaart te gebruiken.</Text>
         </View>
       </View>
       {fout ? <ErrorBanner message={fout} /> : null}
-      <Button title="Deelnemen" icon="arrow-up-right" onPress={() => void doeMee()} loading={bezig} />
+      <Button title="Deelnemen" variant="light" onPress={() => void doeMee()} loading={bezig} />
     </Card>
   );
 }
@@ -273,30 +272,30 @@ function TicketKaart({ ticket, aantal, onAantal }: TicketKaartProps) {
 
   return (
     <View
-      className={`gap-3.5 rounded-[20px] bg-zinc-900 p-[18px] ${
-        gekozen ? 'border-[1.5px] border-purple-700' : 'border border-zinc-800'
+      className={`gap-3 rounded-[18px] border-[1.5px] bg-ocean-vlak px-4 py-3.5 ${
+        gekozen ? 'border-ocean-accent' : 'border-ocean-vlak'
       }`}
     >
       {/* items-center instead of the design's flex-start: there is no description line under the naam. */}
       <View className="flex-row items-center justify-between gap-3">
-        <Text className="min-w-0 flex-1 text-[17px] font-bold text-zinc-50">{ticket.naam}</Text>
-        <Text className="text-xl font-bold text-zinc-50">{formatEuro(ticket.prijs)}</Text>
+        <Text className="min-w-0 flex-1 text-[17px] font-semibold text-ocean-tekst">{ticket.naam}</Text>
+        <Text className="text-xl font-bold text-ocean-tekst">{formatEuro(ticket.prijs)}</Text>
       </View>
-      <View className="min-h-9 flex-row items-center justify-between gap-3 border-t border-zinc-800 pt-3">
+      <View className="min-h-11 flex-row items-center justify-between gap-3">
         <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
           {ticket.munten ? (
             <Pill label={`Incl. ${formatMunten(ticket.munten)}`} tone={gekozen ? 'accent' : 'neutral'} />
           ) : null}
           {ticket.aantal_gekocht > 0 ? (
             <View className="flex-row items-center gap-1.5">
-              <Icon name="check" size={16} color={kleuren.emerald300} />
-              <Text className="text-[13px] font-semibold text-emerald-300">Je hebt er {ticket.aantal_gekocht}</Text>
+              <Icon name="check" size={16} color={kleuren.accent} />
+              <Text className="text-sm font-semibold text-ocean-accent">Je hebt er {ticket.aantal_gekocht}</Text>
             </View>
           ) : null}
           {ticket.beschikbaar === 0 ? (
             <Pill label="Uitverkocht" tone="neutral" />
           ) : ticket.beschikbaar !== null && ticket.beschikbaar <= BIJNA_UITVERKOCHT ? (
-            <Text className="text-[13px] font-semibold text-amber-300">Nog {ticket.beschikbaar} over</Text>
+            <Text className="text-sm font-semibold text-ocean-geel">Nog {ticket.beschikbaar} over</Text>
           ) : null}
         </View>
         {onAantal ? <Teller naam={ticket.naam} aantal={aantal} onAantal={onAantal} max={maxVoor(ticket)} /> : null}
@@ -322,7 +321,7 @@ function Teller({
       <Text
         accessibilityLabel={`${aantal} × ${naam}`}
         accessibilityLiveRegion="polite"
-        className={`min-w-[22px] text-center text-[17px] font-bold ${aantal > 0 ? 'text-zinc-50' : 'text-zinc-500'}`}
+        className={`min-w-[22px] text-center text-[17px] font-bold ${aantal > 0 ? 'text-ocean-tekst' : 'text-ocean-zacht'}`}
       >
         {aantal}
       </Text>
@@ -343,12 +342,11 @@ function TellerKnop({ icon, label, disabled, onPress }: { icon: 'minus' | 'plus'
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={4}
-      className={`h-9 w-9 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-950 ${
+      className={`h-11 w-11 items-center justify-center rounded-xl border-[1.5px] border-ocean-rand ${
         disabled ? 'opacity-30' : 'active:opacity-70'
       }`}
     >
-      <Icon name={icon} size={18} color={kleuren.zinc50} />
+      <Icon name={icon} size={18} color={kleuren.tekst} />
     </Pressable>
   );
 }

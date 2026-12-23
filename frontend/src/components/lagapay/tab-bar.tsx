@@ -4,8 +4,8 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { kleuren } from './kleuren';
 
 /**
- * Bottom tab bar from the design (Main.dc.html): zinc-950, zinc-800 top border, 24px icon above an
- * 11px semibold label; active purple-300, inactive zinc-400. Used as `tabBar` in (tabs)/_layout.tsx.
+ * Bottom tab bar from the design (Main.dc.html): bg, lijn top border, 24px icon above an
+ * 11px semibold label; active accent, inactive zacht. Used as `tabBar` in (tabs)/_layout.tsx.
  * Each Tabs.Screen provides `title` and `tabBarIcon`.
  * The bottom safe area is handled by the SafeAreaView in app/_layout.tsx.
  */
@@ -14,12 +14,12 @@ export function LagaTabBar({ state, descriptors, emitter, navigateToTab }: Botto
   return (
     <View
       accessibilityRole="tablist"
-      className="flex-row justify-around border-t border-zinc-800 bg-zinc-950 px-6 pb-2.5 pt-2.5"
+      className="flex-row justify-around border-t border-ocean-lijn bg-ocean-bg px-6 pb-2.5 pt-2.5"
     >
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
         const focused = state.index === index;
-        const color = focused ? kleuren.purple300 : kleuren.zinc400;
+        const color = focused ? kleuren.accent : kleuren.zacht;
         const label = typeof options.title === 'string' ? options.title : route.name;
 
         const onPress = () => {

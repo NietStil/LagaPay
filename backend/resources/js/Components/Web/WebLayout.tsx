@@ -1,5 +1,6 @@
 import React from 'react';
 import { Head } from '@inertiajs/react';
+import TopBalk, { balkKnop } from '../TopBalk';
 
 interface WebLayoutProps {
     title: string;
@@ -9,14 +10,14 @@ interface WebLayoutProps {
 /** Shell of the public website on the main domain (ticket pages), in the style of the landing page. */
 export default function WebLayout({ title, children }: WebLayoutProps) {
     return (
-        <div className="min-h-screen bg-zinc-950 flex flex-col font-sans text-zinc-100 selection:bg-purple-900 selection:text-white">
+        <div className="min-h-screen bg-ocean-bg flex flex-col font-sans text-ocean-tekst selection:bg-ocean-lijn selection:text-ocean-tekst">
             <Head title={title} />
 
             <WebHeader />
 
             <main className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-10">{children}</main>
 
-            <footer className="border-t border-zinc-800/80 px-4 sm:px-6 py-6 text-center text-xs text-zinc-500">
+            <footer className="border-t border-ocean-lijn/80 px-4 sm:px-6 py-6 text-center text-xs text-ocean-zacht">
                 © {new Date().getFullYear()} LagaPay
             </footer>
         </div>
@@ -29,28 +30,25 @@ export default function WebLayout({ title, children }: WebLayoutProps) {
  */
 export function WebHeader({ organisatorUrl }: { organisatorUrl?: string }) {
     return (
-        <header className="relative z-20 w-full border-b border-zinc-800/80 px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-            <a href="/" className="font-bold text-lg tracking-tight text-white select-none">
-                Laga<span className="text-purple-400">Pay</span>
-            </a>
-            {organisatorUrl && (
-                <a
-                    href={organisatorUrl}
-                    className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-sm transition-colors border border-zinc-700/60"
-                >
-                    Voor organisatoren
-                </a>
-            )}
-        </header>
+        <TopBalk
+            href="/"
+            rechts={
+                organisatorUrl && (
+                    <a href={organisatorUrl} className={balkKnop}>
+                        Voor organisatoren
+                    </a>
+                )
+            }
+        />
     );
 }
 
 /** A coloured message block: info, succes (e.g. tickets bought) or fout. */
 export function Melding({ soort = 'info', children }: { soort?: 'info' | 'succes' | 'fout'; children: React.ReactNode }) {
     const stijl = {
-        info: 'bg-zinc-900 border-zinc-800 text-zinc-300',
-        succes: 'bg-emerald-950/40 border-emerald-800/50 text-emerald-300',
-        fout: 'bg-rose-950/40 border-rose-800/50 text-rose-300',
+        info: 'bg-ocean-vlak border-ocean-lijn text-ocean-tekst',
+        succes: 'bg-ocean-accent/15 border-ocean-accent text-ocean-tekst',
+        fout: 'bg-rose-300/10 border-rose-300/50 text-rose-300',
     }[soort];
 
     return <div className={`p-4 rounded-xl border text-sm font-medium ${stijl}`}>{children}</div>;
@@ -83,10 +81,10 @@ export function EvenementKop({ evenement }: { evenement: EvenementBasis }) {
 
     return (
         <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-purple-300">Evenement</p>
-            <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white">{evenement.naam}</h1>
+            <p className="text-xs font-semibold uppercase tracking-wider text-ocean-zacht">Evenement</p>
+            <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-ocean-tekst">{evenement.naam}</h1>
             {start && (
-                <p className="mt-2 text-sm text-zinc-400">
+                <p className="mt-2 text-sm text-ocean-zacht">
                     {start}
                     {eind ? ` – ${eind}` : ''}
                 </p>

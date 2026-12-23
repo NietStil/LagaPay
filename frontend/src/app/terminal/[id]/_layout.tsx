@@ -18,7 +18,7 @@ export default function TerminalLayout() {
 
   return (
     <WinkelwagenProvider evenementId={id}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: kleuren.zinc950 } }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: kleuren.bg } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="afrekenen" />
       </Stack>

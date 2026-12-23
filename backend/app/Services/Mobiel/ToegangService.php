@@ -5,12 +5,38 @@ namespace App\Services\Mobiel;
 use App\Models\Evenement;
 use App\Models\Gebruiker;
 use App\Models\Groep;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\DB;
 
 class ToegangService {
     /**
+     * Only the evenementen the gebruiker may see in the app: those without tickets, and those with tickets where one
+     * of their tickets was scanned at the entrance. Being on the deelnemerslijst alone isn't enough.
+     */
+    public function zonderOngescand(Builder|BelongsToMany $query, int $gebruikerId): Builder|BelongsToMany {
+        return $query->where(fn ($q) => $q
+            ->where('evenementen.heeft_tickets', false)
+            ->orWhereExists(fn ($ticket) => $ticket
+                ->from('gebruiker_ticket')
+                ->join('tickets', 'tickets.id', '=', 'gebruiker_ticket.ticket_id')
+                ->whereColumn('tickets.evenement_id', 'evenementen.id')
+                ->where('gebruiker_ticket.gebruiker_id', $gebruikerId)
+                ->where('gebruiker_ticket.gebruikt', true)));
+    }
+
+    /** deelnemerEvenement(), for the app: also null while my ticket for it isn't scanned. */
+    public function appEvenement(Gebruiker $gebruiker, int $evenementId): ?Evenement {
+        $query = $gebruiker->evenementen()
+            ->wherePivot('geblokkeerd', false)
+            ->where('evenementen.id', $evenementId);
+
+        return $this->zonderOngescand($query, $gebruiker->id)->first();
+    }
+
+    /**
      * The evenement when the gebruiker is a non-blocked deelnemer of it, otherwise null.
-     * Used by the EvenementDeelnemer middleware for every /evenementen/{id}/* route.
+     * Used by the bar terminal; the app itself uses appEvenement().
      */
     public function deelnemerEvenement(Gebruiker $gebruiker, int $evenementId): ?Evenement {
         return $gebruiker->evenementen()

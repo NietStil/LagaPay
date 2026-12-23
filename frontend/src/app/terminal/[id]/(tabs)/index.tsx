@@ -47,9 +47,9 @@ export default function TerminalProductenScreen() {
 
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
         {zichtbaar.length === 0 ? (
-          <View className="items-center rounded-[20px] border border-dashed border-zinc-700 bg-[#131316] px-6 py-14">
-            <Text className="text-[15px] font-semibold text-zinc-50">Geen producten gevonden</Text>
-            <Text className="mt-1 text-center text-[13px] text-zinc-400">
+          <View className="items-center rounded-[18px] border border-dashed border-ocean-rand bg-ocean-bg px-6 py-14">
+            <Text className="text-[15px] font-semibold text-ocean-tekst">Geen producten gevonden</Text>
+            <Text className="mt-1 text-center text-sm text-ocean-zacht">
               {data.producten.length === 0
                 ? 'Dit evenement heeft nog geen producten. Voeg ze toe in het dashboard onder Producten.'
                 : 'Er staan nog geen producten in deze categorie.'}
@@ -86,7 +86,7 @@ function ProductRaster({ producten }: { producten: TerminalProduct[] }) {
   );
 }
 
-/** Design tile: naam top left, the selected aantal as a purple badge top right, price in munten at the bottom. */
+/** Design tile: naam top left, the selected aantal as a teal badge top right, price in munten at the bottom. */
 function ProductTegel({ product }: { product: TerminalProduct }) {
   const { aantal, voegToe } = useWinkelwagen();
   const n = aantal(product.id);
@@ -96,17 +96,17 @@ function ProductTegel({ product }: { product: TerminalProduct }) {
       onPress={() => voegToe(product)}
       accessibilityRole="button"
       accessibilityLabel={`${product.naam}, ${formatMunten(product.prijs)}${n > 0 ? `, ${n} geselecteerd` : ''}, toevoegen`}
-      className="min-h-[104px] flex-1 rounded-[18px] border-[1.5px] border-zinc-800 bg-zinc-900 p-3 active:scale-[0.97]"
+      className="min-h-[104px] flex-1 rounded-[18px] bg-ocean-vlak p-3.5 active:scale-[0.97]"
     >
       <View className="flex-row items-start justify-between gap-1.5">
-        <Text className="min-w-0 flex-1 text-[15px] font-semibold leading-[19px] text-zinc-50">{product.naam}</Text>
+        <Text className="min-w-0 flex-1 text-base font-semibold leading-5 text-ocean-tekst">{product.naam}</Text>
         {n > 0 ? (
-          <View className="h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-purple-700 px-1.5">
-            <Text className="text-[13px] font-extrabold text-white">{n}</Text>
+          <View className="h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-ocean-accent px-1.5">
+            <Text className="text-sm font-bold text-ocean-bg">{n}</Text>
           </View>
         ) : null}
       </View>
-      <Text className="mt-auto pt-2.5 text-sm font-bold text-purple-300">{formatMunten(product.prijs)}</Text>
+      <Text className="mt-auto pt-2.5 text-sm font-bold text-ocean-tekst">{formatMunten(product.prijs)}</Text>
     </Pressable>
   );
 }
@@ -117,29 +117,29 @@ function Bestelling({ onAfrekenen }: { onAfrekenen: () => void }) {
 
   if (regels.length === 0) {
     return (
-      <View className="h-14 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900">
-        <Text className="text-[15px] font-semibold text-zinc-500">Tik op een product om te beginnen</Text>
+      <View className="h-14 items-center justify-center rounded-[18px] bg-ocean-vlak">
+        <Text className="text-[15px] font-semibold text-ocean-zacht">Tik op een product om te beginnen</Text>
       </View>
     );
   }
 
   return (
-    <View className="overflow-hidden rounded-[20px] border border-zinc-800 bg-zinc-900">
+    <View className="overflow-hidden rounded-[18px] bg-ocean-vlak">
       <ScrollView style={{ maxHeight: 192 }} className="pl-4 pr-1.5" showsVerticalScrollIndicator={false}>
         {regels.map(({ product, aantal }) => (
-          <View key={product.id} className="min-h-12 flex-row items-center gap-3 border-b border-zinc-800">
+          <View key={product.id} className="min-h-12 flex-row items-center gap-3 border-b border-ocean-lijn">
             <AantalLabel aantal={aantal} />
-            <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px] font-semibold text-zinc-50">
+            <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px] font-semibold text-ocean-tekst">
               {product.naam}
             </Text>
-            <Text className="text-sm font-bold text-purple-300">{formatMunten(product.prijs * aantal)}</Text>
+            <Text className="text-sm font-bold text-ocean-tekst">{formatMunten(product.prijs * aantal)}</Text>
             <Pressable
               onPress={() => verminder(product.id)}
               accessibilityRole="button"
               accessibilityLabel={aantal > 1 ? `Eén ${product.naam} minder` : `${product.naam} verwijderen`}
               className="h-11 w-11 items-center justify-center rounded-xl active:opacity-60"
             >
-              <Icon name="minus" size={18} color={kleuren.rose300} />
+              <Icon name="minus" size={18} color={kleuren.rose} />
             </Pressable>
           </View>
         ))}
@@ -149,11 +149,11 @@ function Bestelling({ onAfrekenen }: { onAfrekenen: () => void }) {
           onPress={onAfrekenen}
           accessibilityRole="button"
           accessibilityLabel={`Afrekenen, ${formatMunten(totaal)}`}
-          className="h-14 flex-row items-center justify-between gap-3 rounded-[14px] bg-purple-700 pl-[18px] pr-2.5 active:opacity-80"
+          className="h-14 flex-row items-center justify-between gap-3 rounded-2xl bg-ocean-accent pl-[18px] pr-2.5 active:opacity-80"
         >
-          <Text className="text-base font-bold text-white">Afrekenen</Text>
-          <View className="rounded-[11px] bg-zinc-950/30 px-3 py-2">
-            <Text className="text-sm font-bold text-white">{formatMunten(totaal)}</Text>
+          <Text className="text-[17px] font-bold text-ocean-bg">Afrekenen</Text>
+          <View className="px-2">
+            <Text className="text-[17px] font-bold text-ocean-bg">{formatMunten(totaal)}</Text>
           </View>
         </Pressable>
       </View>

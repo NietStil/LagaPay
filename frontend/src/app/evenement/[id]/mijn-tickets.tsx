@@ -119,7 +119,6 @@ export default function MijnTicketsScreen() {
         <Button
           title={deelname.is_deelnemer ? 'Naar het evenement' : 'Bekijk evenement'}
           variant="secondary"
-          size="lg"
           onPress={() => router.push(deelname.is_deelnemer ? `/evenement/${id}` : `/evenement/${id}/tickets`)}
         />
       }
@@ -200,7 +199,7 @@ function TicketPager({
           {tickets.map((ticket, i) => (
             <View
               key={ticket.id}
-              className={`h-2 rounded-full ${i === huidig ? 'w-5 bg-purple-300' : ticket.gebruikt ? 'w-2 bg-zinc-800' : 'w-2 bg-zinc-600'}`}
+              className={`h-2 rounded-full ${i === huidig ? 'w-5 bg-ocean-accent' : ticket.gebruikt ? 'w-2 bg-ocean-lijn' : 'w-2 bg-ocean-zacht'}`}
             />
           ))}
         </View>
@@ -236,16 +235,16 @@ function TicketKaart({ ticket, nummer, totaal, evenementNaam, verlopen, breedte,
 
   return (
     <View
-      className={`items-center gap-4 rounded-3xl border p-5 ${
-        ticket.gebruikt ? 'border-zinc-800 bg-[#111113]' : 'border-zinc-800 bg-zinc-900'
+      className={`items-center gap-4 rounded-[28px] border-[1.5px] p-5 ${
+        ticket.gebruikt ? 'border-ocean-lijn bg-ocean-bg' : 'border-ocean-vlak bg-ocean-vlak'
       }`}
     >
       <View className="w-full flex-row items-start justify-between gap-3">
         <View className="min-w-0 flex-1">
-          <Text numberOfLines={1} className={`text-lg font-bold ${ticket.gebruikt ? 'text-zinc-400' : 'text-zinc-50'}`}>
+          <Text numberOfLines={1} className={`text-2xl font-bold ${ticket.gebruikt ? 'text-ocean-zacht' : 'text-ocean-tekst'}`}>
             {ticket.naam}
           </Text>
-          <Text className="mt-0.5 text-[13px] text-zinc-400">{regel}</Text>
+          <Text className="mt-0.5 text-sm text-ocean-zacht">{regel}</Text>
         </View>
         <StatusPill
           status={ticket.gebruikt ? 'inactief' : verlopen ? 'verlopen' : 'geldig'}
@@ -259,17 +258,17 @@ function TicketKaart({ ticket, nummer, totaal, evenementNaam, verlopen, breedte,
         </View>
         {ticket.gebruikt ? (
           <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
-            <View className="-rotate-12 rounded-xl border-2 border-zinc-300 bg-zinc-950/90 px-5 py-2">
-              <Text className="text-xl font-extrabold uppercase tracking-[3px] text-zinc-100">Gebruikt</Text>
+            <View className="rounded-2xl bg-ocean-bg px-5 py-3">
+              <Text className="text-[17px] font-bold text-ocean-tekst">Gebruikt</Text>
             </View>
           </View>
         ) : null}
       </View>
 
       {!ticket.gebruikt ? (
-        <Text className="text-xs text-zinc-500">Vernieuwt over {over} s · screenshots werken niet bij de ingang</Text>
+        <Text className="text-center text-sm text-ocean-zacht">Vernieuwt over {over} s · screenshots werken niet bij de ingang</Text>
       ) : null}
-      <Text className="text-center text-[13px] text-zinc-400">
+      <Text className="text-center text-sm text-ocean-zacht">
         {ticket.gebruikt
           ? ticket.gebruikt_op
             ? `Gescand op ${formatDatum(ticket.gebruikt_op)} om ${formatTijd(ticket.gebruikt_op)}.`
@@ -297,19 +296,19 @@ function WeggegevenPaneel({ weggegeven }: { weggegeven: TicketWeggegeven[] }) {
   return (
     <View className="gap-3">
       <SectionLabel>Gegeven aan vrienden</SectionLabel>
-      <Card radius={16} className="overflow-hidden">
+      <Card className="overflow-hidden">
         {weggegeven.map((ticket, i) => (
           <View
             key={ticket.id}
-            className={`flex-row items-center justify-between gap-3 px-4 py-3 ${i < weggegeven.length - 1 ? 'border-b border-zinc-800' : ''}`}
+            className={`min-h-[60px] flex-row items-center justify-between gap-3 px-4 py-2.5 ${i < weggegeven.length - 1 ? 'border-b border-ocean-lijn' : ''}`}
           >
             <View className="min-w-0 flex-1 flex-row items-center gap-2.5">
-              <Icon name="check" size={16} color={kleuren.emerald300} />
-              <Text numberOfLines={1} className="flex-1 text-[15px] font-semibold text-zinc-50">
-                {ticket.naam} <Text className="font-normal text-zinc-400">aan</Text> {ticket.aan ?? 'een vriend'}
+              <Icon name="check" size={16} color={kleuren.accent} />
+              <Text numberOfLines={1} className="flex-1 text-[17px] font-semibold text-ocean-tekst">
+                {ticket.naam} <Text className="font-normal text-ocean-zacht">aan</Text> {ticket.aan ?? 'een vriend'}
               </Text>
             </View>
-            <Text className="text-xs text-zinc-500">
+            <Text className="text-sm text-ocean-zacht">
               {formatDatum(ticket.datum)} om {formatTijd(ticket.datum)}
             </Text>
           </View>

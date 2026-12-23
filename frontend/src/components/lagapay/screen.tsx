@@ -16,14 +16,14 @@ export interface ScreenProps {
   /** Enables pull-to-refresh. Typically `refresh` from `useApiData`. */
   onRefresh?: () => void;
   refreshing?: boolean;
-  /** Sticky bottom bar (border-top, zinc-950) for e.g. "Verder naar betalen" / Totaal + "Afrekenen". Handles the bottom safe area. */
+  /** Sticky bottom bar (border-top, bg) for e.g. "Verder naar betalen" / Totaal + "Afrekenen". Handles the bottom safe area. */
   footer?: ReactNode;
   /** `false` renders a fixed, non-scrolling content area (same paddings). Default true. */
   scroll?: boolean;
 }
 
 /**
- * Full-screen page: zinc-950 background, safe-area top padding + 16px, 20px side padding,
+ * Full-screen page: bg background, safe-area top padding + 16px, 20px side padding,
  * `gap` between children, ScrollView with optional pull-to-refresh and sticky `footer`.
  * The bottom safe area is handled by the SafeAreaView in app/_layout.tsx.
  */
@@ -43,7 +43,7 @@ export function Screen({ children, gap = 18, onRefresh, refreshing = false, foot
 
   return (
     <KeyboardAvoidingView
-      className="flex-1 bg-zinc-950"
+      className="flex-1 bg-ocean-bg"
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       {scroll ? (
@@ -57,9 +57,9 @@ export function Screen({ children, gap = 18, onRefresh, refreshing = false, foot
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={onRefresh}
-                tintColor={kleuren.purple300}
-                colors={[kleuren.purple700]}
-                progressBackgroundColor={kleuren.zinc900}
+                tintColor={kleuren.accent}
+                colors={[kleuren.accent]}
+                progressBackgroundColor={kleuren.vlak}
                 progressViewOffset={insets.top}
               />
             ) : undefined
@@ -74,7 +74,7 @@ export function Screen({ children, gap = 18, onRefresh, refreshing = false, foot
       )}
 
       {footer ? (
-        <View className="border-t border-zinc-800 bg-zinc-950 px-5 pb-4 pt-4">
+        <View className="border-t border-ocean-lijn bg-ocean-bg px-5 pb-4 pt-4">
           <View style={{ width: '100%', maxWidth: MAX_BREEDTE - 40, alignSelf: 'center' }}>{footer}</View>
         </View>
       ) : null}
@@ -82,10 +82,10 @@ export function Screen({ children, gap = 18, onRefresh, refreshing = false, foot
   );
 }
 
-/** 28px bold page title for the tab screens ("Evenementen", "Tickets", "Profiel"). */
+/** 32px bold page title for the tab screens ("Evenementen", "Tickets", "Profiel"). */
 export function TabTitle({ children }: { children: string }) {
   return (
-    <Text accessibilityRole="header" className="text-[28px] font-bold tracking-[-0.5px] text-zinc-50">
+    <Text accessibilityRole="header" className="text-[32px] font-bold tracking-[-0.5px] text-ocean-tekst">
       {children}
     </Text>
   );
@@ -111,7 +111,7 @@ export interface BackButtonProps {
   label?: string;
 }
 
-/** 44x44 back button (zinc-900, zinc-800 border, rounded 14, chevron-left zinc-400). */
+/** 44x44 back button (vlak, chevron-left). */
 export function BackButton({ onPress, fallbackHref = '/', label = 'Terug' }: BackButtonProps) {
   return (
     <Pressable
@@ -119,17 +119,17 @@ export function BackButton({ onPress, fallbackHref = '/', label = 'Terug' }: Bac
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={6}
-      className="h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-zinc-800 bg-zinc-900 active:opacity-70"
+      className="h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-ocean-vlak active:opacity-70"
     >
-      <Icon name="chevron-left" size={20} color={kleuren.zinc400} />
+      <Icon name="chevron-left" size={20} color={kleuren.tekst} />
     </Pressable>
   );
 }
 
 export interface ScreenHeaderProps {
-  /** 22px bold title. Omit for a header with only the back button (Toevoegen, Betalen). */
+  /** 24px bold title. Omit for a header with only the back button (Toevoegen, Betalen). */
   title?: string;
-  /** 13px zinc-400 line under the title (dates or the evenement name). */
+  /** 14px zacht line under the title (dates or the evenement name). */
   subtitle?: string;
   /** Right-aligned slot, e.g. `<StatusPill status="open" />`. */
   right?: ReactNode;
@@ -160,13 +160,13 @@ export function ScreenHeader({
           <Text
             accessibilityRole="header"
             numberOfLines={2}
-            className="text-[22px] font-bold tracking-[-0.3px] text-zinc-50"
+            className="text-2xl font-bold tracking-[-0.3px] text-ocean-tekst"
           >
             {title}
           </Text>
         ) : null}
         {subtitle ? (
-          <Text numberOfLines={1} className="mt-0.5 text-[13px] text-zinc-400">
+          <Text numberOfLines={1} className="text-sm text-ocean-zacht">
             {subtitle}
           </Text>
         ) : null}

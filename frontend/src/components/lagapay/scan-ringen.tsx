@@ -2,13 +2,14 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, View } from 'react-native';
 
 import { Icon } from './icon';
+import { kleuren } from './kleuren';
 
 export interface ScanRingenProps {
   /** Accessibility label. Default "Klaar om je kaart te scannen". */
   label?: string;
 }
 
-/** Design (Kaart koppelen, terminal Afrekenen): three purple rings around a purple-700 circle with the NFC icon; the rings pulse slowly. */
+/** Design (Kaart koppelen, terminal Afrekenen): three teal rings around a accent circle with the NFC icon; the rings pulse slowly. */
 export function ScanRingen({ label = 'Klaar om je kaart te scannen' }: ScanRingenProps) {
   const puls = useRef(new Animated.Value(0)).current;
 
@@ -44,11 +45,11 @@ export function ScanRingen({ label = 'Klaar om je kaart te scannen' }: ScanRinge
       accessibilityLabel={label}
       className="h-[260px] w-[260px] items-center justify-center"
     >
-      {ring(260, '#1a0b2e', 1.04)}
-      {ring(200, '#2e1065', 1.06)}
-      {ring(136, '#4c1d95', 1.08)}
-      <View className="h-[84px] w-[84px] items-center justify-center rounded-full bg-purple-700">
-        <Icon name="nfc" size={40} color="#ffffff" />
+      {ring(260, '#14263B', 1.04)}
+      {ring(200, '#1F424F', 1.06)}
+      {ring(136, '#326A74', 1.08)}
+      <View className="h-[84px] w-[84px] items-center justify-center rounded-full bg-ocean-accent">
+        <Icon name="nfc" size={40} color={kleuren.bg} />
       </View>
     </View>
   );

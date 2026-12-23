@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { GereserveerdNotitie, MuntenDelenKnop } from '@/components/evenement/munten-delen';
-import { EvenementKop, GeenTerugstortNotitie, TerugstortKnop } from '@/components/evenement/onderdelen';
+import { EvenementKop, GeenTerugstortNotitie, KaartRij, TerugstortKnop } from '@/components/evenement/onderdelen';
 import {
   ErrorBanner,
   ErrorState,
@@ -22,7 +22,7 @@ import {
 import { useApiData } from '@/hooks/use-api-data';
 import { getEvenementOverzicht } from '@/lib/api/lagapay';
 import type { Transactie } from '@/lib/api/types';
-import { formatDagTijd, formatMunten, parseDatum } from '@/lib/format';
+import { formatDagTijd, parseDatum } from '@/lib/format';
 
 const dagTijdMeta = (t: Transactie) => formatDagTijd(t.datum);
 
@@ -57,29 +57,27 @@ export default function EvenementOverzichtScreen() {
 
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
-      <EvenementKop evenementId={id} evenement={evenement} actief="persoonlijk" kaart={kaart} />
+      <EvenementKop evenementId={id} evenement={evenement} actief="persoonlijk" />
       {error ? <ErrorBanner message={error} /> : null}
 
       {evenement.open ? (
-        <HeroCard
-          amount={formatMunten(saldo)}
-          amountAction={
+        <HeroCard munten={saldo}>
+          <View className="flex-row gap-2.5">
+            <HeroButton
+              title="Opwaarderen"
+              onPress={() => router.push(`/evenement/${id}/opwaarderen?voor=persoonlijk`)}
+              className="flex-[3]"
+            />
             <MuntenDelenKnop
               evenementId={id}
               evenementNaam={evenement.naam}
               beschikbaar={saldo - (gereserveerd?.munten ?? 0)}
               onGedeeld={reload}
             />
-          }
-        >
-          <HeroButton
-            title="Opwaarderen"
-            icon="plus"
-            onPress={() => router.push(`/evenement/${id}/opwaarderen?voor=persoonlijk`)}
-          />
+          </View>
         </HeroCard>
       ) : (
-        <HeroCard variant="muted" amount={formatMunten(saldo)}>
+        <HeroCard munten={saldo}>
           {!evenement.munten_terugstorten ? (
             <GeenTerugstortNotitie />
           ) : saldo > 0 ? (
@@ -89,6 +87,8 @@ export default function EvenementOverzichtScreen() {
       )}
 
       {evenement.open && gereserveerd ? <GereserveerdNotitie munten={gereserveerd.munten} tot={gereserveerd.tot} /> : null}
+
+      {evenement.open ? <KaartRij evenementId={id} kaart={kaart} actief="persoonlijk" /> : null}
 
       <View className="mt-1">
         <SectionLabel

@@ -5,7 +5,7 @@
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { ErrorBanner, Icon, QrScanner, Screen, kleuren } from '@/components/lagapay';
+import { ErrorBanner, Icon, QrScanner, Screen, TabTitle, kleuren } from '@/components/lagapay';
 import { useTerminalId } from '@/components/terminal/winkelwagen';
 import { foutmelding, scanTicketBijTerminal } from '@/lib/api/lagapay';
 import type { GescandTicket } from '@/lib/api/types';
@@ -50,11 +50,9 @@ export default function TerminalScanScreen() {
 
   return (
     <Screen scroll={false} gap={16}>
-      <Text accessibilityRole="header" className="text-[22px] font-bold tracking-[-0.3px] text-zinc-50">
-        Scannen
-      </Text>
+      <TabTitle>Scannen</TabTitle>
 
-      <View className="flex-1 items-center justify-center overflow-hidden rounded-3xl border border-zinc-800 bg-[#131316]">
+      <View className="flex-1 items-center justify-center overflow-hidden rounded-[28px] bg-ocean-vlak">
         <QrScanner
           onScan={(data) => void scan(data)}
           bezig={bezig}
@@ -67,19 +65,19 @@ export default function TerminalScanScreen() {
       {fout ? (
         <ErrorBanner message={fout} />
       ) : gescand ? (
-        <View className="flex-row items-center gap-3.5 rounded-[18px] border border-emerald-800 bg-emerald-950 p-4">
-          <View className="h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-400">
-            <Icon name="check" size={22} color={kleuren.emerald950} strokeWidth={3} />
+        <View className="flex-row items-center gap-3.5 rounded-[18px] bg-ocean-vlak p-4">
+          <View className="h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ocean-accent">
+            <Icon name="check" size={22} color={kleuren.bg} strokeWidth={3} />
           </View>
           <View className="min-w-0 flex-1">
-            <Text className="text-base font-bold text-emerald-300">Ticket geldig</Text>
-            <Text className="mt-0.5 text-[13px] text-emerald-200">{`${gescand.naam} · ${gescand.eigenaar}`}</Text>
+            <Text className="text-[17px] font-bold text-ocean-accent">Ticket geldig</Text>
+            <Text className="text-sm text-ocean-tekst">{`${gescand.naam} · ${gescand.eigenaar}`}</Text>
           </View>
         </View>
       ) : (
         <View className="items-center">
-          <Text className="text-base font-bold text-zinc-50">Richt de camera op een QR-code</Text>
-          <Text className="mt-1 text-[13px] text-zinc-400">De code wordt automatisch herkend.</Text>
+          <Text className="text-[17px] font-bold text-ocean-tekst">Richt de camera op een QR-code</Text>
+          <Text className="mt-1 text-sm text-ocean-zacht">De code wordt automatisch herkend.</Text>
         </View>
       )}
     </Screen>

@@ -126,21 +126,24 @@ class DeelnameService {
             ->where('evenement_id', $evenement->id)
             ->value('geblokkeerd');
 
+        // Scanned at the entrance.
+        $gescand = DB::table('gebruiker_ticket')
+            ->join('tickets', 'tickets.id', '=', 'gebruiker_ticket.ticket_id')
+            ->where('gebruiker_ticket.gebruiker_id', $gebruikerId)
+            ->where('gebruiker_ticket.gebruikt', true)
+            ->where('tickets.evenement_id', $evenement->id)
+            ->exists();
+
         return [
-            'is_deelnemer' => $geblokkeerd !== null && ! $geblokkeerd,
+            // With tickets, being on the deelnemerslijst only counts once my ticket was scanned.
+            'is_deelnemer' => $geblokkeerd !== null && ! $geblokkeerd && (! $evenement->heeft_tickets || $gescand),
             'geblokkeerd'  => (bool) $geblokkeerd,
             'heeft_ticket' => DB::table('gebruiker_ticket')
                 ->join('tickets', 'tickets.id', '=', 'gebruiker_ticket.ticket_id')
                 ->where('gebruiker_ticket.gebruiker_id', $gebruikerId)
                 ->where('tickets.evenement_id', $evenement->id)
                 ->exists(),
-            // Scanned at the entrance.
-            'ticket_gescand' => DB::table('gebruiker_ticket')
-                ->join('tickets', 'tickets.id', '=', 'gebruiker_ticket.ticket_id')
-                ->where('gebruiker_ticket.gebruiker_id', $gebruikerId)
-                ->where('gebruiker_ticket.gebruikt', true)
-                ->where('tickets.evenement_id', $evenement->id)
-                ->exists(),
+            'ticket_gescand' => $gescand,
         ];
     }
 

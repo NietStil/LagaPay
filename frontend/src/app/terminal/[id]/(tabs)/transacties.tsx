@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { EmptyState, ErrorState, Icon, LoadingState, Screen, kleuren } from '@/components/lagapay';
+import { EmptyState, ErrorState, Icon, LoadingState, Screen, TabTitle, kleuren } from '@/components/lagapay';
 import { AantalLabel } from '@/components/terminal/aantal-label';
 import { useTerminalId } from '@/components/terminal/winkelwagen';
 import { useApiData } from '@/hooks/use-api-data';
@@ -26,7 +26,7 @@ export default function TerminalTransactiesScreen() {
     // The design's first row is open; afterwards one row at a time.
     const open = openId ?? data[0].id;
     inhoud = (
-      <View className="overflow-hidden rounded-[20px] border border-zinc-800 bg-zinc-900">
+      <View className="overflow-hidden rounded-[18px] bg-ocean-vlak">
         {data.map((verkoop, i) => (
           <VerkoopRij
             key={verkoop.id}
@@ -42,9 +42,7 @@ export default function TerminalTransactiesScreen() {
 
   return (
     <Screen gap={18} onRefresh={data ? refresh : undefined} refreshing={refreshing}>
-      <Text accessibilityRole="header" className="text-[22px] font-bold tracking-[-0.3px] text-zinc-50">
-        Transacties
-      </Text>
+      <TabTitle>Transacties</TabTitle>
       {inhoud}
     </Screen>
   );
@@ -63,7 +61,7 @@ function VerkoopRij({ verkoop, eerste, open, onToggle }: VerkoopRijProps) {
   const tijd = vandaag ? formatTijd(verkoop.datum) : formatDagTijd(verkoop.datum);
 
   return (
-    <View className={eerste ? '' : 'border-t border-zinc-800'}>
+    <View className={eerste ? '' : 'border-t border-ocean-lijn'}>
       <Pressable
         onPress={onToggle}
         accessibilityRole="button"
@@ -72,29 +70,29 @@ function VerkoopRij({ verkoop, eerste, open, onToggle }: VerkoopRijProps) {
         className="min-h-[58px] flex-row items-center gap-3 py-2 pl-4 pr-3.5 active:opacity-70"
       >
         <View className="min-w-0 flex-1">
-          <Text numberOfLines={1} className="text-[15px] font-semibold text-zinc-50">
+          <Text numberOfLines={1} className="text-[17px] font-semibold text-ocean-tekst">
             {verkoop.naam}
           </Text>
-          <Text numberOfLines={1} className="mt-0.5 text-xs text-zinc-400">
+          <Text numberOfLines={1} className="text-sm text-ocean-zacht">
             {verkoop.groep ? `${tijd} · ${verkoop.groep.naam}` : tijd}
           </Text>
         </View>
-        <Text className="text-[15px] font-bold text-zinc-50">{formatMunten(verkoop.totaal)}</Text>
+        <Text className="text-[17px] font-bold text-ocean-tekst">{formatMunten(verkoop.totaal)}</Text>
         <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
-          <Icon name="chevron-right" size={18} color={kleuren.zinc500} strokeWidth={2.4} />
+          <Icon name="chevron-right" size={18} color={kleuren.zacht} strokeWidth={2.4} />
         </View>
       </Pressable>
 
       {open ? (
         <View className="px-4 pb-3.5">
           {verkoop.producten.map((regel, i) => (
-            <View key={i} className="min-h-11 flex-row items-center gap-3 border-t border-zinc-800">
+            <View key={i} className="min-h-11 flex-row items-center gap-3 border-t border-ocean-lijn">
               <AantalLabel aantal={regel.aantal} />
-              <Text numberOfLines={1} className="min-w-0 flex-1 text-sm font-semibold text-zinc-50">
+              <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px] font-semibold text-ocean-tekst">
                 {regel.naam}
               </Text>
               {regel.prijs !== null ? (
-                <Text className="text-sm font-bold text-zinc-300">{formatMunten(regel.prijs * regel.aantal)}</Text>
+                <Text className="text-[15px] font-bold text-ocean-tekst">{formatMunten(regel.prijs * regel.aantal)}</Text>
               ) : null}
             </View>
           ))}
@@ -102,9 +100,9 @@ function VerkoopRij({ verkoop, eerste, open, onToggle }: VerkoopRijProps) {
           <Pressable
             onPress={() => {}}
             accessibilityRole="button"
-            className="mt-2 h-12 items-center justify-center rounded-[14px] border border-rose-400 active:opacity-70"
+            className="mt-2 min-h-[54px] items-center justify-center rounded-2xl border-[1.5px] border-rose-300/50 active:opacity-70"
           >
-            <Text className="text-[15px] font-bold text-rose-300">{`Terugbetalen · ${formatMunten(verkoop.totaal)}`}</Text>
+            <Text className="text-[17px] font-bold text-rose-300">{`Terugbetalen · ${formatMunten(verkoop.totaal)}`}</Text>
           </Pressable>
         </View>
       ) : null}

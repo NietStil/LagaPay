@@ -24,17 +24,17 @@ interface LandingProps {
 /** Public landing page on the main domain. */
 export default function Landing({ organisatorUrl }: LandingProps) {
     return (
-        <div className="min-h-screen bg-zinc-950 flex flex-col font-sans text-zinc-100 selection:bg-purple-900 selection:text-white">
+        <div className="min-h-screen bg-ocean-bg flex flex-col font-sans text-ocean-tekst selection:bg-ocean-lijn selection:text-ocean-tekst">
             <Head title="Betalen op evenementen" />
 
             <WebHeader organisatorUrl={organisatorUrl} />
 
             <main className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-16">
                 <div className="text-center max-w-2xl">
-                    <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-white mb-5">
-                        Betalen op evenementen, <span className="text-purple-400">zonder gedoe</span>
+                    <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-ocean-tekst mb-5">
+                        Betalen op evenementen, <span className="text-ocean-accent">zonder gedoe</span>
                     </h1>
-                    <p className="text-zinc-400 text-base sm:text-lg leading-relaxed">
+                    <p className="text-ocean-zacht text-base sm:text-lg leading-relaxed">
                         Met LagaPay koop je je ticket, waardeer je munten op en betaal je aan de bar met één kaart.
                         Alleen of samen met je groep.
                     </p>
@@ -42,18 +42,18 @@ export default function Landing({ organisatorUrl }: LandingProps) {
 
                 <ol className="mt-12 grid w-full max-w-4xl gap-4 sm:grid-cols-3">
                     {STAPPEN.map((stap, i) => (
-                        <li key={stap.titel} className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
-                            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-purple-700/20 text-sm font-bold text-purple-300">
+                        <li key={stap.titel} className="rounded-2xl border border-ocean-lijn bg-ocean-vlak p-5">
+                            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-ocean-accent/15 text-sm font-bold text-ocean-tekst">
                                 {i + 1}
                             </span>
-                            <h2 className="mt-4 font-semibold text-white">{stap.titel}</h2>
-                            <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">{stap.tekst}</p>
+                            <h2 className="mt-4 font-semibold text-ocean-tekst">{stap.titel}</h2>
+                            <p className="mt-1.5 text-sm leading-relaxed text-ocean-zacht">{stap.tekst}</p>
                         </li>
                     ))}
                 </ol>
             </main>
 
-            <footer className="border-t border-zinc-800/80 px-4 sm:px-6 py-6 text-center text-xs text-zinc-500">
+            <footer className="border-t border-ocean-lijn/80 px-4 sm:px-6 py-6 text-center text-xs text-ocean-zacht">
                 © {new Date().getFullYear()} LagaPay
             </footer>
         </div>

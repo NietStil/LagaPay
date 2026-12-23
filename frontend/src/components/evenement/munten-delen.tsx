@@ -30,7 +30,7 @@ export function MuntenDelenKnop({ evenementId, evenementNaam, beschikbaar, onGed
 
   return (
     <>
-      <Button title="Delen" icon="share" variant="light" size="sm" onPress={() => setZichtbaar(true)} />
+      <Button title="Delen" variant="outline" onPress={() => setZichtbaar(true)} className="flex-[2]" />
       {zichtbaar ? (
         <MuntenDelenPopup
           evenementId={evenementId}
@@ -114,11 +114,11 @@ function MuntenDelenPopup({
         {/* Swallows presses so tapping the card doesn't close the modal. */}
         <Pressable
           onPress={() => {}}
-          className="w-full max-w-[360px] gap-5 rounded-3xl border border-zinc-800 bg-zinc-900 p-5"
+          className="w-full max-w-[360px] gap-5 rounded-[28px] bg-ocean-vlak p-5"
         >
           <View className="items-center">
-            <Text className="text-lg font-bold text-zinc-50">Munten delen</Text>
-            <Text className="mt-1 text-center text-[13px] text-zinc-400">
+            <Text className="text-2xl font-bold text-ocean-tekst">Munten delen</Text>
+            <Text className="mt-1 text-center text-sm text-ocean-zacht">
               Stuur je vriend een link of laat een QR-code scannen; die is 10 minuten geldig. De munten gaan pas van je saldo af als je vriend ze ophaalt in de app.
             </Text>
           </View>
@@ -131,8 +131,8 @@ function MuntenDelenPopup({
           {fout ? <ErrorBanner message={fout} /> : null}
 
           <View className="items-center">
-            <Text className="text-[42px] font-extrabold leading-[46px] tracking-[-1px] text-zinc-50">{hoeveelheid}</Text>
-            <Text className="text-[13px] text-zinc-400">
+            <Text className="text-[56px] font-bold leading-[60px] tracking-[-1.5px] text-ocean-tekst">{hoeveelheid}</Text>
+            <Text className="text-sm text-ocean-zacht">
               van {formatMunten(saldo)}
             </Text>
           </View>
@@ -145,16 +145,16 @@ function MuntenDelenPopup({
                 step={1}
                 value={hoeveelheid}
                 onValueChange={(waarde) => setHoeveelheid(Math.round(waarde))}
-                minimumTrackTintColor={kleuren.purple300}
-                maximumTrackTintColor={kleuren.zinc700}
-                thumbTintColor={kleuren.purple300}
+                minimumTrackTintColor={kleuren.accent}
+                maximumTrackTintColor={kleuren.lijn}
+                thumbTintColor={kleuren.accent}
                 disabled={bezig !== null}
                 accessibilityLabel="Aantal munten om te delen"
                 style={{ height: 40 }}
               />
               <View className="flex-row justify-between px-1">
-                <Text className="text-xs text-zinc-500">1</Text>
-                <Text className="text-xs text-zinc-500">{saldo}</Text>
+                <Text className="text-sm text-ocean-zacht">1</Text>
+                <Text className="text-sm text-ocean-zacht">{saldo}</Text>
               </View>
             </View>
           ) : null}
@@ -170,12 +170,12 @@ function MuntenDelenPopup({
             <Button
               title="Toon QR-code"
               icon="qr"
-              variant="secondary"
+              variant="outline"
               loading={bezig === 'qr'}
               disabled={bezig !== null}
               onPress={() => void delen('qr')}
             />
-            <Button title="Annuleren" variant="outline" onPress={onSluiten} disabled={bezig !== null} />
+            <Button title="Annuleren" variant="secondary" onPress={onSluiten} disabled={bezig !== null} />
           </View>
         </Pressable>
       </Pressable>
@@ -213,17 +213,17 @@ function MuntenQr({
   const resterend = `${Math.floor(seconden / 60)}:${String(seconden % 60).padStart(2, '0')}`;
 
   return (
-    <View className="w-full max-w-[360px] items-center gap-4 rounded-3xl border border-zinc-800 bg-zinc-900 p-5">
+    <View className="w-full max-w-[360px] items-center gap-4 rounded-[28px] bg-ocean-vlak p-5">
       <View className="items-center">
-        <Text className="text-lg font-bold text-zinc-50">{`${formatMunten(deel.hoeveelheid)} delen`}</Text>
-        <Text className="mt-1 text-center text-[13px] text-zinc-400">
+        <Text className="text-2xl font-bold text-ocean-tekst">{`${formatMunten(deel.hoeveelheid)} delen`}</Text>
+        <Text className="mt-1 text-center text-sm text-ocean-zacht">
           Laat je vriend deze QR-code scannen met de LagaPay-app (Evenement toevoegen). Wie hem als eerste scant, krijgt de munten.
         </Text>
       </View>
 
       {verlopen ? (
-        <View className="h-[256px] w-[256px] items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-950 p-6">
-          <Text className="text-center text-sm text-zinc-400">
+        <View className="h-[256px] w-[256px] items-center justify-center rounded-2xl bg-ocean-bg p-6">
+          <Text className="text-center text-sm text-ocean-zacht">
             Deze QR-code is verlopen. Niet opgehaalde munten kun je weer gebruiken.
           </Text>
         </View>
@@ -233,13 +233,13 @@ function MuntenQr({
         </View>
       )}
 
-      <Text className={`text-sm font-semibold ${verlopen ? 'text-zinc-500' : 'text-purple-300'}`}>
+      <Text className={`text-sm font-semibold ${verlopen ? 'text-ocean-zacht' : 'text-ocean-accent'}`}>
         {verlopen ? 'Verlopen' : `Nog ${resterend} geldig`}
       </Text>
 
       <View className="gap-2 self-stretch">
-        {verlopen ? null : <Button title="Toch als link delen" icon="share" variant="secondary" onPress={onDelen} />}
-        <Button title={verlopen ? 'Sluiten' : 'Klaar'} variant="outline" onPress={onKlaar} />
+        {verlopen ? null : <Button title="Toch als link delen" icon="share" variant="outline" onPress={onDelen} />}
+        <Button title={verlopen ? 'Sluiten' : 'Klaar'} variant="secondary" onPress={onKlaar} />
       </View>
     </View>
   );
@@ -259,8 +259,8 @@ export function GereserveerdNotitie({ munten, tot }: { munten: number; tot: stri
 
 function RodeNotitie({ children }: { children: ReactNode }) {
   return (
-    <View className="rounded-xl border border-rose-800/50 bg-rose-950/40 px-4 py-3">
-      <Text className="text-[13px] font-medium leading-5 text-rose-300">{children}</Text>
+    <View className="rounded-xl border border-rose-300/50 bg-rose-300/10 px-4 py-3">
+      <Text className="text-sm font-medium leading-5 text-rose-300">{children}</Text>
     </View>
   );
 }

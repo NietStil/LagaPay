@@ -65,12 +65,12 @@ export default function AccountVerwijderenScreen() {
 
       {fout ? <ErrorBanner message={fout} /> : null}
 
-      <Card radius={20} className="gap-2.5 p-[18px]">
-        <Text className="text-[15px] font-semibold text-zinc-50">Wat er gebeurt</Text>
+      <Card className="gap-2.5 p-5">
+        <Text className="text-[17px] font-semibold text-ocean-tekst">Wat er gebeurt</Text>
         {GEVOLGEN.map((regel) => (
           <View key={regel} className="flex-row gap-2">
-            <Text className="text-[13px] leading-5 text-rose-300">•</Text>
-            <Text className="flex-1 text-[13px] leading-5 text-zinc-300">{regel}</Text>
+            <Text className="text-[15px] leading-[22px] text-rose-300">•</Text>
+            <Text className="flex-1 text-[15px] leading-[22px] text-ocean-tekst">{regel}</Text>
           </View>
         ))}
       </Card>
@@ -94,7 +94,7 @@ export default function AccountVerwijderenScreen() {
 
       <Button
         title="Account definitief verwijderen"
-        variant="danger"
+        variant="definitief"
         onPress={() => void verwijder()}
         loading={bezig}
         disabled={heeftWachtwoord && !wachtwoord}

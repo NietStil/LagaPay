@@ -2,7 +2,7 @@
 // dashboard (a /k/{code} link) or typing the terminal code. Same layout as Evenement toevoegen.
 
 import { useRef, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import {
   Button,
@@ -12,8 +12,8 @@ import {
   Screen,
   ScreenHeader,
   TabTitle,
-  kleuren,
 } from '@/components/lagapay';
+import { TekstVeld } from '@/components/tabs/tekst-veld';
 import { foutmelding } from '@/lib/api/lagapay';
 import { parseLagaPayLink } from '@/lib/links';
 import { wordTerminal } from '@/lib/terminal';
@@ -25,7 +25,6 @@ export default function TerminalKoppelenScreen() {
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
   const [code, setCode] = useState('');
-  const [codeFocus, setCodeFocus] = useState(false);
 
   const bezigRef = useRef(false);
 
@@ -63,13 +62,13 @@ export default function TerminalKoppelenScreen() {
 
       <View>
         <TabTitle>Terminal worden</TabTitle>
-        <Text className="mt-2 text-[15px] leading-[22px] text-zinc-400">
+        <Text className="mt-2 text-[15px] leading-[22px] text-ocean-zacht">
           Scan de terminal-QR-code van het evenement of vul de terminalcode in. Dit toestel wordt dan een kassa
           waarmee je munten afschrijft.
         </Text>
       </View>
 
-      <View className="h-[420px] items-center justify-center overflow-hidden rounded-[28px] border border-zinc-800 bg-[#131316]">
+      <View className="h-[320px] items-center justify-center overflow-hidden rounded-[28px] bg-ocean-vlak">
         <QrScanner
           onScan={(data) => void koppel(data)}
           bezig={bezig}
@@ -82,29 +81,19 @@ export default function TerminalKoppelenScreen() {
       {fout ? <ErrorBanner message={fout} /> : null}
 
       <View className="gap-3">
-        <Text className="text-xs font-semibold uppercase tracking-wider text-zinc-300">Of vul de terminalcode in</Text>
-        <TextInput
+        <TekstVeld
+          label="Of vul de terminalcode in"
           value={code}
           onChangeText={(waarde) => {
             setCode(waarde);
             if (fout) setFout(null);
           }}
-          accessibilityLabel="Terminalcode"
           placeholder="Terminalcode of link"
-          placeholderTextColor={kleuren.zinc500}
-          selectionColor={kleuren.purple300}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="go"
           editable={!bezig}
           onSubmitEditing={() => void koppel(code)}
-          onFocus={() => setCodeFocus(true)}
-          onBlur={() => setCodeFocus(false)}
-          className={`w-full rounded-2xl border bg-zinc-900 px-4 py-4 text-base text-white ${
-            codeFocus ? 'border-purple-700' : 'border-zinc-800'
-          }`}
-          // Web: no browser focus ring; the border shows the focus instead.
-          style={{ outlineWidth: 0 }}
         />
         <Button title="Terminal worden" onPress={() => void koppel(code)} loading={bezig} disabled={!code.trim()} />
       </View>

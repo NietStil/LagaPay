@@ -12,10 +12,10 @@ export interface SegmentedTabsProps<T extends string> {
   onChange: (value: T) => void;
 }
 
-/** Segmented control: zinc-900 container (radius 14, padding 4), active segment purple-700 with white text. */
+/** Segmented control: vlak container (radius 16, padding 4), active segment accent with dark text. */
 export function SegmentedTabs<T extends string>({ options, value, onChange }: SegmentedTabsProps<T>) {
   return (
-    <View accessibilityRole="tablist" className="flex-row rounded-[14px] border border-zinc-800 bg-zinc-900 p-1">
+    <View accessibilityRole="tablist" className="flex-row rounded-2xl bg-ocean-vlak p-1">
       {options.map((optie) => {
         const actief = optie.value === value;
         return (
@@ -26,9 +26,9 @@ export function SegmentedTabs<T extends string>({ options, value, onChange }: Se
             }}
             accessibilityRole="tab"
             accessibilityState={{ selected: actief }}
-            className={`flex-1 items-center rounded-[10px] p-2.5 ${actief ? 'bg-purple-700' : 'active:opacity-70'}`}
+            className={`flex-1 min-h-11 items-center justify-center rounded-xl px-2 ${actief ? 'bg-ocean-accent' : 'active:opacity-70'}`}
           >
-            <Text numberOfLines={1} className={`text-sm font-semibold ${actief ? 'text-white' : 'text-zinc-400'}`}>
+            <Text numberOfLines={1} className={`text-[15px] font-semibold ${actief ? 'text-ocean-bg' : 'text-ocean-zacht'}`}>
               {optie.label}
             </Text>
           </Pressable>

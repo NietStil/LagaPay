@@ -3,29 +3,29 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Icon, type IconName } from './icon';
 import { kleuren } from './kleuren';
 
-export type ButtonVariant = 'primary' | 'light' | 'secondary' | 'outline' | 'danger';
-export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ButtonVariant = 'primary' | 'light' | 'secondary' | 'outline' | 'danger' | 'definitief';
+export type ButtonSize = 'sm' | 'md';
 
 const VARIANT: Record<ButtonVariant, { box: string; text: string; tint: string }> = {
-  // purple-700, white text ("Munten terugstorten", "Kaart koppelen", "Koop ticket", "Delen")
-  primary: { box: 'bg-purple-700', text: 'text-white', tint: kleuren.white },
-  // zinc-50 bg, purple-950 text (Opwaarderen inside the purple hero)
-  light: { box: 'bg-zinc-50', text: 'text-purple-950', tint: kleuren.purple950 },
-  // zinc-900 bg, zinc-700 border ("Wachtwoord wijzigen")
-  secondary: { box: 'bg-zinc-900 border border-zinc-700', text: 'text-zinc-50', tint: kleuren.zinc50 },
-  // zinc-950 bg, zinc-700 border ("Kaart vervangen" inside a zinc-900 card)
-  outline: { box: 'bg-zinc-950 border border-zinc-700', text: 'text-zinc-50', tint: kleuren.zinc50 },
-  // red-950 bg, red-900 border, rose-300 text ("Uitloggen")
-  danger: { box: 'bg-red-950 border border-red-900', text: 'text-rose-300', tint: kleuren.rose300 },
+  // accent, dark text ("Munten terugstorten", "Kaart koppelen", "Koop ticket", "Delen")
+  primary: { box: 'bg-ocean-accent', text: 'text-ocean-bg', tint: kleuren.bg },
+  // white, dark text: the main action on a big card (Opwaarderen)
+  light: { box: 'bg-ocean-tekst', text: 'text-ocean-bg', tint: kleuren.bg },
+  // grey outline: the way out ("Annuleren") or a quiet second action on the page
+  secondary: { box: 'border-[1.5px] border-ocean-rand', text: 'text-ocean-tekst', tint: kleuren.tekst },
+  // teal outline: the second action next to a main one ("Delen")
+  outline: { box: 'border-[1.5px] border-ocean-accent', text: 'text-ocean-tekst', tint: kleuren.tekst },
+  // rose border, rose text ("Uitloggen")
+  danger: { box: 'border-[1.5px] border-rose-300/50', text: 'text-rose-300', tint: kleuren.rose },
+  // filled red: for what can't be undone ("Account definitief verwijderen", the red button of a pop-up)
+  definitief: { box: 'bg-ocean-rood', text: 'text-ocean-tekst', tint: kleuren.tekst },
 };
 
 const SIZE: Record<ButtonSize, { box: string; text: string; icon: number }> = {
-  // padding 9px 14px, radius 12, 13px ("Koop ticket", "Delen")
-  sm: { box: 'px-3.5 py-[9px] rounded-xl gap-1.5', text: 'text-[13px]', icon: 16 },
-  // padding 14px, radius 14, 15px (most buttons)
-  md: { box: 'px-4 py-3.5 rounded-[14px] gap-2', text: 'text-[15px]', icon: 18 },
-  // padding 16px, radius 16, 16px (sticky footer CTAs, terugstorten)
-  lg: { box: 'px-4 py-4 rounded-2xl gap-2', text: 'text-base', icon: 20 },
+  // small one inside a row ("Delen")
+  sm: { box: 'min-h-11 px-3.5 py-2 rounded-xl gap-1.5', text: 'text-sm', icon: 16 },
+  // most buttons
+  md: { box: 'min-h-[54px] px-3 py-3 rounded-2xl gap-2', text: 'text-[17px]', icon: 20 },
 };
 
 export interface ButtonProps {
@@ -40,7 +40,7 @@ export interface ButtonProps {
   /** Shows a spinner instead of the content and blocks presses. */
   loading?: boolean;
   disabled?: boolean;
-  /** Stretch to the parent's width. Default: true for md/lg, false for sm. */
+  /** Stretch to the parent's width. Default: true for md, false for sm. */
   fullWidth?: boolean;
   /** Extra classes for the outer Pressable (layout only, e.g. "flex-1 max-w-[220px]"). */
   className?: string;
@@ -82,7 +82,7 @@ export function Button({
       ) : (
         <>
           {icon ? <Icon name={icon} size={s.icon} color={v.tint} strokeWidth={2.4} /> : null}
-          <Text numberOfLines={1} className={`${v.text} ${s.text} ${variant === 'light' ? 'font-bold' : 'font-semibold'}`}>
+          <Text numberOfLines={1} className={`${v.text} ${s.text} font-bold`}>
             {title}
           </Text>
         </>
@@ -93,7 +93,7 @@ export function Button({
 
 export type HeroButtonProps = Omit<ButtonProps, 'variant' | 'size'>;
 
-/** White button inside the purple HeroCard (purple-950 bold text), e.g. `<HeroButton title="Opwaarderen" icon="plus" />`. */
+/** White main button inside the HeroCard, e.g. `<HeroButton title="Opwaarderen" icon="plus" />`. */
 export function HeroButton(props: HeroButtonProps) {
-  return <Button {...props} variant="light" size="md" />;
+  return <Button {...props} variant="light" />;
 }

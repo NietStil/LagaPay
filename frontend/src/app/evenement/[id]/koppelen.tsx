@@ -121,8 +121,8 @@ export default function KoppelenScreen() {
       <>
         <View className="flex-1 items-center justify-center py-6">
           <ScanRingen />
-          <Text className="mt-7 text-2xl font-bold tracking-[-0.4px] text-zinc-50">Scan je kaart</Text>
-          <Text className="mt-2.5 px-6 text-center text-[15px] leading-[22px] text-zinc-400">
+          <Text className="mt-7 text-2xl font-bold tracking-[-0.4px] text-ocean-tekst">Scan je kaart</Text>
+          <Text className="mt-2.5 px-6 text-center text-[15px] leading-[22px] text-ocean-zacht">
             Houd de kaart of polsband tegen de achterkant van je telefoon.
           </Text>
           <NfcScanStatus
@@ -133,7 +133,7 @@ export default function KoppelenScreen() {
             onOpnieuw={scanner.opnieuw}
           />
           {huidig ? (
-            <Text className="mt-3 text-[13px] text-zinc-500">
+            <Text className="mt-3 text-sm text-ocean-zacht">
               Huidige kaart: <Text className="font-mono">{maskUid(huidig.uid_laatste4)}</Text>
             </Text>
           ) : null}
@@ -144,9 +144,9 @@ export default function KoppelenScreen() {
         {persoonlijk.length > 0 ? (
           <View className="gap-4">
             <View className="flex-row items-center gap-3">
-              <View className="h-px flex-1 bg-zinc-800" />
-              <Text className="text-[13px] text-zinc-400">of</Text>
-              <View className="h-px flex-1 bg-zinc-800" />
+              <View className="h-px flex-1 bg-ocean-lijn" />
+              <Text className="text-sm text-ocean-zacht">of</Text>
+              <View className="h-px flex-1 bg-ocean-lijn" />
             </View>
             <View>
               <SectionLabel>Je persoonlijke kaarten</SectionLabel>
@@ -188,7 +188,7 @@ interface PersoonlijkeKaartOptieProps {
   onPress: () => void;
 }
 
-/** One persoonlijke kaart to link (design: radius 18, zinc-700 border, accent kaart icon, chevron). */
+/** One persoonlijke kaart to link (accent kaart icon, chevron). */
 function PersoonlijkeKaartOptie({ kaart, gekoppeld, bezig, uit, onPress }: PersoonlijkeKaartOptieProps) {
   const disabled = gekoppeld || uit;
   return (
@@ -198,28 +198,28 @@ function PersoonlijkeKaartOptie({ kaart, gekoppeld, bezig, uit, onPress }: Perso
       accessibilityRole="button"
       accessibilityLabel={`Koppel persoonlijke kaart ${maskUid(kaart.uid_laatste4)}${gekoppeld ? ', al gekoppeld' : ''}`}
       accessibilityState={{ disabled, busy: bezig }}
-      className={`flex-row items-center gap-3.5 rounded-[18px] border border-zinc-700 bg-zinc-900 px-4 py-3.5 ${
+      className={`flex-row items-center min-h-[68px] gap-3 rounded-[18px] bg-ocean-vlak px-4 py-2.5 ${
         disabled ? '' : 'active:opacity-80'
       }`}
     >
-      <IconBox icon="card" variant="accent" size={44} />
+      <IconBox icon="card" />
       <View className="min-w-0 flex-1">
-        <Text numberOfLines={2} className="text-[15px] font-semibold text-zinc-50">
+        <Text numberOfLines={2} className="text-[17px] font-semibold text-ocean-tekst">
           Persoonlijke kaart
         </Text>
-        <Text numberOfLines={1} className="mt-0.5 font-mono text-xs text-zinc-400">
+        <Text numberOfLines={1} className="font-mono text-sm text-ocean-zacht">
           {maskUid(kaart.uid_laatste4)}
         </Text>
       </View>
       {bezig ? (
-        <ActivityIndicator size="small" color={kleuren.purple300} />
+        <ActivityIndicator size="small" color={kleuren.accent} />
       ) : gekoppeld ? (
         <View className="flex-row items-center gap-1.5">
-          <Icon name="check" size={16} color={kleuren.emerald300} />
-          <Text className="text-[13px] font-semibold text-emerald-300">Al gekoppeld</Text>
+          <Icon name="check" size={16} color={kleuren.accent} />
+          <Text className="text-sm font-semibold text-ocean-accent">Al gekoppeld</Text>
         </View>
       ) : (
-        <Icon name="chevron-right" size={18} color={kleuren.zinc400} />
+        <Icon name="chevron-right" size={18} color={kleuren.zacht} />
       )}
     </Pressable>
   );

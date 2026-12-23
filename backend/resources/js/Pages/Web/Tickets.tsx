@@ -111,7 +111,7 @@ function TicketsKopen({ evenement, deelname, tickets, kopenUrl, appLink }: Ticke
                     <Melding>Dit evenement heeft geen tickets.</Melding>
                 ) : (
                     <section className="space-y-3">
-                        <h2 className="text-lg font-bold text-white">Tickets kopen</h2>
+                        <h2 className="text-lg font-bold text-ocean-tekst">Tickets kopen</h2>
                         {lijst.map((ticket) => (
                             <TicketKaart
                                 key={ticket.id}
@@ -121,22 +121,22 @@ function TicketsKopen({ evenement, deelname, tickets, kopenUrl, appLink }: Ticke
                             />
                         ))}
 
-                        <div className="sticky bottom-4 mt-4 flex items-center justify-between gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/95 backdrop-blur p-4">
+                        <div className="sticky bottom-4 mt-4 flex items-center justify-between gap-4 rounded-2xl border border-ocean-lijn bg-ocean-vlak/95 backdrop-blur p-4">
                             <div>
-                                <p className="text-xs text-zinc-400">
+                                <p className="text-xs text-ocean-zacht">
                                     {aantalGekozen > 0
                                         ? `Totaal · ${aantalGekozen} ${aantalGekozen === 1 ? 'ticket' : 'tickets'}`
                                         : 'Totaal'}
                                 </p>
-                                <p className="text-2xl font-bold text-white">{euro(totaalCenten / 100)}</p>
+                                <p className="text-2xl font-bold text-ocean-tekst">{euro(totaalCenten / 100)}</p>
                             </div>
                             <button
                                 type="button"
                                 onClick={afrekenen}
                                 disabled={aantalGekozen === 0 || bezig}
-                                className="min-w-[140px] py-3.5 px-5 bg-purple-700 hover:bg-purple-800 text-white font-semibold rounded-xl transition-colors flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="min-w-[140px] py-3.5 px-5 bg-ocean-accent hover:bg-ocean-accent/85 text-ocean-bg font-semibold rounded-xl transition-colors flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                {bezig ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> : 'Afrekenen'}
+                                {bezig ? <div className="w-5 h-5 border-2 border-ocean-bg border-t-transparent rounded-full animate-spin" /> : 'Afrekenen'}
                             </button>
                         </div>
                     </section>
@@ -146,9 +146,9 @@ function TicketsKopen({ evenement, deelname, tickets, kopenUrl, appLink }: Ticke
                     <Melding>Koop een ticket om mee te doen. Bij de ingang wordt je ticket gescand, daarna doe je mee.</Melding>
                 )}
 
-                <p className="text-center text-sm text-zinc-500">
+                <p className="text-center text-sm text-ocean-zacht">
                     Heb je de app?{' '}
-                    <a href={appLink} className="font-semibold text-purple-400 hover:text-purple-300">
+                    <a href={appLink} className="font-semibold text-ocean-accent hover:text-ocean-tekst">
                         Open dit evenement in de app
                     </a>
                 </p>
@@ -167,20 +167,20 @@ function TicketKaart({
     onAantal?: (n: number) => void;
 }) {
     return (
-        <div className={`rounded-2xl border p-4 transition-colors ${aantal > 0 ? 'border-purple-600/70 bg-purple-950/20' : 'border-zinc-800 bg-zinc-900'}`}>
+        <div className={`rounded-2xl border p-4 transition-colors ${aantal > 0 ? 'border-ocean-accent/70 bg-ocean-accent/15' : 'border-ocean-lijn bg-ocean-vlak'}`}>
             <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                    <p className="font-semibold text-white">{ticket.naam}</p>
-                    <p className="mt-0.5 text-sm text-zinc-400">
+                    <p className="font-semibold text-ocean-tekst">{ticket.naam}</p>
+                    <p className="mt-0.5 text-sm text-ocean-zacht">
                         {euro(Number(ticket.prijs))}
                         {ticket.munten > 0 ? ` · ${ticket.munten} munten inbegrepen` : ''}
                     </p>
                     {ticket.beschikbaar === 0 ? (
-                        <p className="mt-1 text-xs font-semibold text-rose-400">Uitverkocht</p>
+                        <p className="mt-1 text-xs font-semibold text-rose-300">Uitverkocht</p>
                     ) : ticket.beschikbaar !== null && ticket.beschikbaar <= 20 ? (
-                        <p className="mt-1 text-xs font-semibold text-amber-300">Nog {ticket.beschikbaar} beschikbaar</p>
+                        <p className="mt-1 text-xs font-semibold text-ocean-geel">Nog {ticket.beschikbaar} beschikbaar</p>
                     ) : null}
-                    {ticket.aantal_gekocht > 0 && <p className="mt-1 text-xs font-semibold text-emerald-300">Je hebt er {ticket.aantal_gekocht}</p>}
+                    {ticket.aantal_gekocht > 0 && <p className="mt-1 text-xs font-semibold text-ocean-tekst">Je hebt er {ticket.aantal_gekocht}</p>}
                 </div>
                 {onAantal && <Teller naam={ticket.naam} aantal={aantal} max={maxVoor(ticket)} onAantal={onAantal} />}
             </div>
@@ -190,14 +190,14 @@ function TicketKaart({
 
 function Teller({ naam, aantal, max, onAantal }: { naam: string; aantal: number; max: number; onAantal: (n: number) => void }) {
     const knop =
-        'w-9 h-9 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/60 text-lg font-bold text-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed';
+        'w-9 h-9 rounded-xl bg-ocean-lijn hover:bg-ocean-lijn border border-ocean-lijn/60 text-lg font-bold text-ocean-tekst disabled:opacity-40 disabled:cursor-not-allowed';
 
     return (
         <div className="flex items-center gap-3 shrink-0">
             <button type="button" aria-label={`Eén ${naam} minder`} className={knop} disabled={aantal <= 0} onClick={() => onAantal(aantal - 1)}>
                 −
             </button>
-            <span aria-label={`${aantal} × ${naam}`} className={`min-w-[22px] text-center text-lg font-bold ${aantal > 0 ? 'text-white' : 'text-zinc-500'}`}>
+            <span aria-label={`${aantal} × ${naam}`} className={`min-w-[22px] text-center text-lg font-bold ${aantal > 0 ? 'text-ocean-tekst' : 'text-ocean-zacht'}`}>
                 {aantal}
             </span>
             <button type="button" aria-label={`Eén ${naam} meer`} className={knop} disabled={aantal >= max} onClick={() => onAantal(aantal + 1)}>

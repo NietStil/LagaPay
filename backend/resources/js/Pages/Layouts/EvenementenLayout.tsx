@@ -103,11 +103,11 @@ export default function EvenementenLayout({ evenement, groepen, deelnemers, groe
             <div className="flex flex-col lg:flex-row gap-6 min-h-[calc(100vh-10rem)] w-full -m-4 sm:-m-6 lg:-m-8">
 
                 {/* Mobile Left Menu Toggle Bar */}
-                <div className="lg:hidden p-4 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between">
-                    <span className="text-sm font-semibold text-zinc-200">Menu</span>
+                <div className="lg:hidden p-4 bg-ocean-vlak border-b border-ocean-lijn flex items-center justify-between">
+                    <span className="text-sm font-semibold text-ocean-tekst">Menu</span>
                     <button
                         onClick={() => setSidebarOpen(!sidebarOpen)}
-                        className="px-3 py-1.5 rounded-lg bg-zinc-800 text-xs font-semibold text-zinc-300 hover:text-white"
+                        className="px-3 py-1.5 rounded-lg bg-ocean-lijn text-xs font-semibold text-ocean-tekst hover:text-ocean-tekst"
                     >
                         {sidebarOpen ? 'Sluit Menu' : 'Open Menu'}
                     </button>
@@ -115,12 +115,12 @@ export default function EvenementenLayout({ evenement, groepen, deelnemers, groe
 
                 {/* Left Side Navigation Menu */}
                 <aside
-                    className={`w-full lg:w-64 bg-zinc-900/80 border-r border-zinc-800/80 p-4 lg:p-6 shrink-0 ${
+                    className={`w-full lg:w-64 bg-ocean-vlak/80 border-r border-ocean-lijn/80 p-4 lg:p-6 shrink-0 ${
                         sidebarOpen ? 'block' : 'hidden lg:block'
                     }`}
                 >
                     <div className="mb-6 px-3">
-                        <h3 className="text-xs font-bold uppercase tracking-wider text-purple-400">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-ocean-zacht">
                             Evenementen Beheer
                         </h3>
                     </div>
@@ -136,8 +136,8 @@ export default function EvenementenLayout({ evenement, groepen, deelnemers, groe
                                         handleChangePage(e, item.id);
                                         setSidebarOpen(false);
                                     }}
-                                    className={`w-full text-left flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all hover:text-zinc-100 hover:bg-zinc-800/60 ${
-                                        isSelected ? 'text-zinc-100 bg-zinc-800/60' : 'text-zinc-400'
+                                    className={`w-full text-left flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all hover:text-ocean-tekst hover:bg-ocean-lijn/60 ${
+                                        isSelected ? 'text-ocean-tekst bg-ocean-lijn/60' : 'text-ocean-zacht'
                                     }`}
                                 >
                                     <span>{item.label}</span>

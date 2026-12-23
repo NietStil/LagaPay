@@ -40,8 +40,8 @@ export function TicketDelenKnop({ evenementId, ticketId, ticketNaam, evenementNa
 
   return (
     <View className="w-full gap-2">
-      <Button title="Geef aan een vriend" icon="share" variant="secondary" loading={bezig} onPress={() => void delen()} />
-      <Text className="text-center text-xs text-zinc-500">
+      <Button title="Geef aan een vriend" icon="share" variant="outline" loading={bezig} onPress={() => void delen()} />
+      <Text className="text-center text-sm text-ocean-zacht">
         Je vriend krijgt dit ticket via de link in je bericht. Deel je opnieuw, dan werkt de vorige link niet meer.
       </Text>
     </View>

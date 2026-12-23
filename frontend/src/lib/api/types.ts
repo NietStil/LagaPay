@@ -18,6 +18,10 @@ export interface EvenementBasis {
 export interface EvenementSamenvatting extends EvenementBasis {
   /** Persoonlijk saldo in munten. */
   saldo: number;
+  /** My groep in this evenement with the saldo of the whole groep, or null. */
+  groep: { id: number; naam: string; saldo: number } | null;
+  /** My groep's id when I last switched to the Groep page (I pay from the groep), otherwise null. */
+  betaalbron: number | null;
 }
 
 /** Whether I am, or may now become, a deelnemer. Evenementen with tickets: the scan of my ticket makes me one. */

@@ -3,7 +3,7 @@
 import { Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
-import { EvenementKop, GeenTerugstortNotitie, TerugstortKnop } from '@/components/evenement/onderdelen';
+import { EvenementKop, GeenTerugstortNotitie, KaartRij, TerugstortKnop } from '@/components/evenement/onderdelen';
 import { Uitnodigingslink } from '@/components/evenement/uitnodigingslink';
 import {
   Avatar,
@@ -22,7 +22,7 @@ import {
 } from '@/components/lagapay';
 import { useApiData } from '@/hooks/use-api-data';
 import { getEvenementOverzicht, getGroep } from '@/lib/api/lagapay';
-import type { GroepDetail, GroepLid, Transactie } from '@/lib/api/types';
+import type { GroepDetail, GroepLid, Transactie, Kaart } from '@/lib/api/types';
 import { formatMunten, formatTijd } from '@/lib/format';
 
 const groepMeta = (t: Transactie) =>
@@ -48,13 +48,16 @@ export default function EvenementGroepScreen() {
 
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
-      <EvenementKop evenementId={id} evenement={evenement} actief="groep" kaart={kaart} />
+      <EvenementKop evenementId={id} evenement={evenement} actief="groep" />
       {error ? <ErrorBanner message={error} /> : null}
 
       {!groep ? (
-        <GeenGroep evenementId={id} open={evenement.open} />
+        <>
+          <GeenGroep evenementId={id} open={evenement.open} />
+          {evenement.open ? <KaartRij evenementId={id} kaart={kaart} actief="groep" /> : null}
+        </>
       ) : evenement.open ? (
-        <GroepOpen evenementId={id} groep={groep} />
+        <GroepOpen evenementId={id} groep={groep} kaart={kaart} />
       ) : (
         <GroepGesloten groep={groep} terugstorten={evenement.munten_terugstorten} />
       )}
@@ -81,23 +84,24 @@ function GeenGroep({ evenementId, open }: { evenementId: string; open: boolean }
             icon="plus"
             onPress={() => router.push(`/evenement/${evenementId}/groep-aanmaken`)}
           />
-          <Button title="QR-code scannen" icon="scan" variant="secondary" onPress={() => router.push('/toevoegen')} />
+          <Button title="QR-code scannen" icon="scan" variant="outline" onPress={() => router.push('/toevoegen')} />
         </View>
       }
     />
   );
 }
 
-function GroepOpen({ evenementId, groep }: { evenementId: string; groep: GroepDetail }) {
+function GroepOpen({ evenementId, groep, kaart }: { evenementId: string; groep: GroepDetail; kaart: Kaart | null }) {
   return (
     <>
-      <HeroCard label={groep.naam} amount={formatMunten(groep.saldo)}>
+      <HeroCard label={groep.naam} munten={groep.saldo}>
         <HeroButton
           title="Opwaarderen"
-          icon="plus"
           onPress={() => router.push(`/evenement/${evenementId}/opwaarderen?voor=groep`)}
         />
       </HeroCard>
+
+      <KaartRij evenementId={evenementId} kaart={kaart} actief="groep" />
 
       <Uitnodigingslink
         link={groep.uitnodigingslink}
@@ -124,9 +128,8 @@ function GroepGesloten({ groep, terugstorten }: { groep: GroepDetail; terugstort
   return (
     <>
       <HeroCard
-        variant="muted"
         label={`${groep.naam} · jouw aandeel`}
-        amount={formatMunten(groep.mijn_aandeel)}
+        munten={groep.mijn_aandeel}
         caption={`van ${formatMunten(groep.saldo)} in de groep`}
       >
         {!terugstorten ? (
@@ -139,7 +142,7 @@ function GroepGesloten({ groep, terugstorten }: { groep: GroepDetail; terugstort
       <View>
         <SectionLabel right="Gekocht · aandeel">Leden</SectionLabel>
         <LedenLijst leden={groep.leden} metAandeel />
-        <Text className="mt-2.5 text-xs leading-[18px] text-zinc-400">
+        <Text className="mt-2.5 text-sm leading-5 text-ocean-zacht">
           Het groepssaldo wordt verdeeld naar hoeveel munten ieder lid heeft gekocht.
         </Text>
       </View>
@@ -164,11 +167,11 @@ function LedenLijst({ leden, metAandeel = false }: { leden: GroepLid[]; metAande
           subtitle={lid.is_ik ? 'Jij' : undefined}
           right={
             metAandeel ? (
-              <Text className="text-sm text-zinc-400">
-                {lid.munten_gekocht} · <Text className="font-bold text-zinc-50">{lid.aandeel}</Text>
+              <Text className="text-sm text-ocean-zacht">
+                {lid.munten_gekocht} · <Text className="font-bold text-ocean-tekst">{lid.aandeel}</Text>
               </Text>
             ) : (
-              <Text className="text-[15px] font-bold text-zinc-50">{lid.munten_gekocht}</Text>
+              <Text className="text-[17px] font-bold text-ocean-tekst">{lid.munten_gekocht}</Text>
             )
           }
         />

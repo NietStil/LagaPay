@@ -2,7 +2,6 @@
 // Groepen are made by visitors in the app, never in the dashboard.
 
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import {
@@ -14,8 +13,8 @@ import {
   LoadingState,
   Screen,
   ScreenHeader,
-  kleuren,
 } from '@/components/lagapay';
+import { TekstVeld } from '@/components/tabs/tekst-veld';
 import { veldFouten } from '@/components/tabs/veld-fouten';
 import { useApiData } from '@/hooks/use-api-data';
 import { foutmelding, getEvenementOverzicht, maakGroep } from '@/lib/api/lagapay';
@@ -30,7 +29,6 @@ export default function GroepAanmakenScreen() {
   const [veldFout, setVeldFout] = useState<string | null>(null);
   const [fout, setFout] = useState<string | null>(null);
   const [bezig, setBezig] = useState(false);
-  const [focus, setFocus] = useState(false);
 
   const kop = <ScreenHeader title="Groep aanmaken" subtitle={data?.evenement.naam} fallbackHref={`/evenement/${id}/groep`} />;
 
@@ -93,39 +91,27 @@ export default function GroepAanmakenScreen() {
     }
   };
 
-  const rand = veldFout ? 'border-rose-800' : focus ? 'border-purple-700' : 'border-zinc-800';
-
   return (
     <Screen gap={22}>
       {kop}
 
       {fout ? <ErrorBanner message={fout} /> : null}
 
-      <View>
-        <Text className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-zinc-300">Naam van je groep</Text>
-        <TextInput
-          value={naam}
-          onChangeText={(waarde) => {
-            setNaam(waarde);
-            if (veldFout) setVeldFout(null);
-          }}
-          accessibilityLabel="Naam van je groep"
-          placeholder="Bijvoorbeeld Team Rood"
-          placeholderTextColor={kleuren.zinc500}
-          selectionColor={kleuren.purple300}
-          maxLength={MAX_LENGTE}
-          autoFocus
-          autoCapitalize="sentences"
-          returnKeyType="done"
-          onSubmitEditing={() => void maak()}
-          onFocus={() => setFocus(true)}
-          onBlur={() => setFocus(false)}
-          className={`w-full rounded-2xl border bg-zinc-900 px-4 py-4 text-base text-white ${rand}`}
-          // Web: no browser focus ring; the border shows the focus instead.
-          style={{ outlineWidth: 0 }}
-        />
-        {veldFout ? <Text className="mt-2 text-[13px] text-rose-300">{veldFout}</Text> : null}
-      </View>
+      <TekstVeld
+        label="Naam van je groep"
+        value={naam}
+        onChangeText={(waarde) => {
+          setNaam(waarde);
+          if (veldFout) setVeldFout(null);
+        }}
+        fout={veldFout ?? undefined}
+        placeholder="Bijvoorbeeld Team Rood"
+        maxLength={MAX_LENGTE}
+        autoFocus
+        autoCapitalize="sentences"
+        returnKeyType="done"
+        onSubmitEditing={() => void maak()}
+      />
 
       <InfoNote icon="link">
         Je wordt het eerste lid van de groep. Daarna deel je de uitnodigingslink of QR-code met je vrienden, zodat ze

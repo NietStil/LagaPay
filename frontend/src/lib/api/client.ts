@@ -36,13 +36,18 @@ if (Platform.OS === 'android' && !Device.isDevice && IS_LOCAL) {
 // 4. On a physical phone (Expo Go or a dev build), "localhost" / "*.test" mean nothing (localhost is the phone
 //    itself). Use the computer the app was loaded from instead: the host of the Metro server (hostUri, e.g.
 //    "192.168.1.20:8081"). Only for those names, so an IP set in EXPO_PUBLIC_API_URL is kept, and only when Metro's
-//    host is a LAN IP: a tunnel (*.exp.direct) doesn't forward the backend's port, and with USB (adb reverse) it is
-//    127.0.0.1, where localhost already works. The Host header (api.localhost / api.lagapay.test) still tells
+//    host is a LAN IP. With USB (adb reverse) it is 127.0.0.1, where localhost already works. A tunnel
+//    (*.exp.direct) doesn't forward the backend's port: then the computer's own
+//    Wi-Fi address is used (app.config.js looks it up; EXPO_PUBLIC_LAN_IP overrides it), with the phone on the same
+//    Wi-Fi. The Host header (api.localhost / api.lagapay.test) still tells
 //    Laravel it's the API subdomain.
 if (Platform.OS !== 'web' && Device.isDevice && /^https?:\/\/([^/:]*localhost|127\.0\.0\.1|[^/:]*\.test)(:|\/|$)/.test(BASE_URL)) {
     const metroHost = (Constants.expoConfig?.hostUri ?? '').split(':')[0];
-    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(metroHost) && !metroHost.startsWith('127.')) {
-        BASE_URL = BASE_URL.replace(/^(https?:\/\/)[^/:]+/, `$1${metroHost}`);
+    const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(metroHost);
+    const viaUsb = metroHost === 'localhost' || metroHost.startsWith('127.');
+    const computer = viaUsb ? undefined : isIp ? metroHost : (process.env.EXPO_PUBLIC_LAN_IP || Constants.expoConfig?.extra?.lanIp);
+    if (computer) {
+        BASE_URL = BASE_URL.replace(/^(https?:\/\/)[^/:]+/, `$1${computer}`);
     }
 }
 

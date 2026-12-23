@@ -158,7 +158,7 @@ export default function ProfielScreen() {
 
   return (
     <Screen
-      gap={22}
+      gap={24}
       onRefresh={kaarten.loading ? undefined : kaarten.refresh}
       refreshing={kaarten.refreshing}
     >
@@ -166,7 +166,7 @@ export default function ProfielScreen() {
 
       <View>
         <SectionLabel>Persoonlijke gegevens</SectionLabel>
-        <Card radius={20} className="overflow-hidden">
+        <Card className="overflow-hidden">
           {VELDEN.map(({ veld, label, placeholder, input }, i) => (
             <VeldRij
               key={veld}
@@ -203,11 +203,11 @@ export default function ProfielScreen() {
 
       <View>
         <SectionLabel>Bankkaart</SectionLabel>
-        <Card variant="dashed" radius={20} className="flex-row items-center gap-3 p-[18px]">
+        <Card className="flex-row items-center gap-3 px-4 py-3.5">
           <IconBox icon="card" variant="muted" />
           <View className="min-w-0 flex-1">
-            <Text className="text-[15px] font-semibold text-zinc-50">Nog geen bankkaart gekoppeld</Text>
-            <Text className="mt-0.5 text-xs leading-[18px] text-zinc-400">
+            <Text className="text-[17px] font-semibold text-ocean-tekst">Nog geen bankkaart gekoppeld</Text>
+            <Text className="text-sm leading-5 text-ocean-zacht">
               Je bankkaart wordt toegevoegd bij je eerste betaling via Mollie. Dat komt in een volgende versie van
               LagaPay.
             </Text>
@@ -218,8 +218,8 @@ export default function ProfielScreen() {
       <View>
         <SectionLabel>Kaarten</SectionLabel>
         {kaarten.loading ? (
-          <Card radius={20} className="items-center py-6">
-            <ActivityIndicator color={kleuren.purple300} />
+          <Card className="items-center py-6">
+            <ActivityIndicator color={kleuren.accent} />
           </Card>
         ) : !kaarten.data ? (
           <ErrorState message={kaarten.error ?? ''} title="Kaarten laden lukt niet" onRetry={kaarten.reload} />
@@ -230,7 +230,7 @@ export default function ProfielScreen() {
 
       <View>
         <SectionLabel>Terminal</SectionLabel>
-        <Card radius={20} className="overflow-hidden">
+        <Card className="overflow-hidden">
           <ListRow
             variant="inset"
             icon="scan"
@@ -265,26 +265,26 @@ type VeldRijProps = ComponentProps<typeof TextInput> & {
 /** Design field row (label left, value right), with the value as an inline text input. */
 function VeldRij({ label, fout, last, ...input }: VeldRijProps) {
   const [focus, setFocus] = useState(false);
-  const labelKleur = fout ? 'text-rose-300' : focus ? 'text-purple-300' : 'text-zinc-400';
+  const labelKleur = fout ? 'text-rose-300' : focus ? 'text-ocean-accent' : 'text-ocean-zacht';
 
   return (
-    <View className={`px-[18px] py-3 ${last ? '' : 'border-b border-zinc-800'} ${focus ? 'bg-zinc-800/40' : ''}`}>
+    <View className={`min-h-[54px] justify-center px-4 py-2 ${last ? '' : 'border-b border-ocean-lijn'} ${focus ? 'bg-ocean-lijn/40' : ''}`}>
       <View className="flex-row items-center gap-3">
-        <Text className={`shrink-0 text-[13px] ${labelKleur}`}>{label}</Text>
+        <Text className={`shrink-0 text-[15px] ${labelKleur}`}>{label}</Text>
         <TextInput
           {...input}
           accessibilityLabel={label}
-          placeholderTextColor={kleuren.zinc500}
-          selectionColor={kleuren.purple300}
+          placeholderTextColor={kleuren.zacht}
+          selectionColor={kleuren.accent}
           returnKeyType="done"
           onFocus={() => setFocus(true)}
           onBlur={() => setFocus(false)}
-          className="min-w-0 flex-1 p-0 text-right text-[15px] font-semibold text-zinc-50"
+          className="min-w-0 flex-1 p-0 text-right text-base font-semibold text-ocean-tekst"
           // Web: no browser focus ring; the row shows the focus instead.
           style={{ outlineWidth: 0 }}
         />
       </View>
-      {fout ? <Text className="mt-1 text-right text-xs text-rose-300">{fout}</Text> : null}
+      {fout ? <Text className="mt-1 text-right text-sm text-rose-300">{fout}</Text> : null}
     </View>
   );
 }
@@ -293,16 +293,16 @@ function KaartenLijst({ kaarten }: { kaarten: ProfielKaarten }) {
   const { permanente_kaart: permanent, tijdelijke_kaarten: tijdelijk } = kaarten;
 
   return (
-    <Card radius={20} className="overflow-hidden">
-      <View className="flex-row items-center gap-3 border-b border-zinc-800 px-[18px] py-3.5">
+    <Card className="overflow-hidden">
+      <View className="flex-row items-center gap-3 border-b border-ocean-lijn px-4 py-3.5">
         <IconBox icon="card" variant={permanent ? 'accent' : 'muted'} />
         <View className="min-w-0 flex-1">
-          <Text numberOfLines={1} className="text-[15px] font-semibold text-zinc-50">
+          <Text numberOfLines={1} className="text-[17px] font-semibold text-ocean-tekst">
             {permanent ? 'Permanente kaart' : 'Nog geen permanente kaart'}
           </Text>
-          <Text numberOfLines={2} className={`mt-0.5 text-xs text-zinc-400 ${permanent ? 'font-mono' : ''}`}>
+          <Text numberOfLines={2} className="text-sm text-ocean-zacht">
             {permanent
-              ? `UID ${maskUid(permanent.uid_laatste4)} · alle evenementen`
+              ? `${maskUid(permanent.uid_laatste4)} · alle evenementen`
               : 'Een permanente kaart werkt bij al je evenementen.'}
           </Text>
         </View>
@@ -314,11 +314,11 @@ function KaartenLijst({ kaarten }: { kaarten: ProfielKaarten }) {
         ) : null}
       </View>
 
-      <Text className="px-[18px] pb-1.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.8px] text-zinc-400">
+      <Text className="px-4 pb-1.5 pt-3 text-[15px] font-semibold text-ocean-zacht">
         Tijdelijke kaarten
       </Text>
       {tijdelijk.length === 0 ? (
-        <Text className="px-[18px] pb-3.5 pt-2.5 text-[13px] text-zinc-400">Nog geen tijdelijke kaarten</Text>
+        <Text className="px-4 pb-3.5 pt-2.5 text-sm text-ocean-zacht">Nog geen tijdelijke kaarten</Text>
       ) : (
         tijdelijk.map((kaart, i) => (
           <TijdelijkeKaartRij key={kaart.id} kaart={kaart} eerste={i === 0} last={i === tijdelijk.length - 1} />
@@ -331,15 +331,15 @@ function KaartenLijst({ kaarten }: { kaarten: ProfielKaarten }) {
 function TijdelijkeKaartRij({ kaart, eerste, last }: { kaart: Kaart; eerste: boolean; last: boolean }) {
   return (
     <View
-      className={`flex-row items-center gap-3 px-[18px] pb-3.5 ${eerste ? 'pt-2.5' : 'pt-3.5'} ${
-        last ? '' : 'border-b border-zinc-800'
+      className={`flex-row items-center gap-3 px-4 pb-3.5 ${eerste ? 'pt-2.5' : 'pt-3.5'} ${
+        last ? '' : 'border-b border-ocean-lijn'
       }`}
     >
       <View className="min-w-0 flex-1">
-        <Text numberOfLines={1} className="text-[15px] font-semibold text-zinc-50">
+        <Text numberOfLines={1} className="text-[17px] font-semibold text-ocean-tekst">
           Tijdelijke kaart
         </Text>
-        <Text numberOfLines={1} className="mt-0.5 text-xs text-zinc-400">
+        <Text numberOfLines={1} className="text-sm text-ocean-zacht">
           {`${kaart.evenement?.naam ?? 'Evenement'} · ${maskUid(kaart.uid_laatste4)}`}
         </Text>
       </View>
