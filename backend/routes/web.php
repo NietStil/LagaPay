@@ -60,6 +60,12 @@ Route::domain(parse_url(config('app.url'), PHP_URL_HOST))->group(function () {
         });
     });
 
+    // Mollie's redirectUrl after buying munten in the app (MollieService): back to the app, which shows the result.
+    Route::get('/betaald/{id}', fn (string $id) => Inertia::render('Web/Betaald', [
+        'appLink'        => config('lagapay.app_scheme') . '://betaald/' . $id,
+        'androidPackage' => config('lagapay.android_package'),
+    ]))->whereNumber('id')->name('web.betaald');
+
     // After buying I'm logged out and land here: the tickets (QR codes) are only in the app, never on the website.
     Route::get('/bedankt', [TicketsController::class, 'bedankt'])->name('web.bedankt');
 });

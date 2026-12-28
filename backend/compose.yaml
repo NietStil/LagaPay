@@ -23,6 +23,24 @@ services:
         networks:
             - laravel-net
 
+    # Runs the scheduled tasks of routes/console.php.
+    scheduler:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        restart: unless-stopped
+        command: php artisan schedule:work
+        # Like Apache in the app container, so both can write the same log.
+        user: www-data
+        volumes:
+            - .:/var/www/html
+        env_file:
+            - .env
+        depends_on:
+            - db
+        networks:
+            - laravel-net
+
     node:
         image: node:20-alpine
         container_name: laravel-node

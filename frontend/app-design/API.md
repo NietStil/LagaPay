@@ -4,9 +4,9 @@ The mobile app talks to the Laravel API subdomain (`backend/routes/api.php`).
 All endpoints below require `auth:sanctum` (Bearer token) and return JSON.
 TypeScript mirrors of these shapes live in `src/lib/api/types.ts`; the fetch functions in `src/lib/api/lagapay.ts`.
 
-Out of scope for now: **Mollie**. NFC only reads a kaart's UID (ISO 14443-3A); nothing on the kaart is read, written or
+Munten are bought through **Mollie** (`/opwaarderingen`). NFC only reads a kaart's UID (ISO 14443-3A); nothing on the kaart is read, written or
 authenticated (`src/lib/nfc.ts`).
-Until Mollie exists, opwaarderen and tickets kopen are **test betalingen**: booked straight away without a payment, only while
+Tickets kopen is still a **test betaling**: booked straight away without a payment, only while
 `config('lagapay.is_local')` is on (only for `APP_ENV=local`; off → 403
 "Betalen is nog niet beschikbaar."). Terugstorten and the bankkaart still show a "nog niet beschikbaar" message in the app.
 
@@ -22,12 +22,12 @@ Until Mollie exists, opwaarderen and tickets kopen are **test betalingen**: book
 
 ## Data model rules
 
-- **Persoonlijk wallet**: `munten` rows with `gebruiker_id = me`, `evenement_id = X`, `groep_id IS NULL`. Saldo = SUM(hoeveelheid).
-- **Groep wallet**: `munten` rows with `groep_id = G`. Saldo = SUM(hoeveelheid).
+- **Persoonlijk wallet**: the one `munten` row with `gebruiker_id = me`, `evenement_id = X`, `groep_id IS NULL`. Saldo = its `hoeveelheid` (no row = 0).
+- **Groep wallet**: the one `munten` row with `groep_id = G`, `gebruiker_id IS NULL`. Saldo = its `hoeveelheid` (no row = 0).
 - **Persoonlijke activiteit**: `transacties` with `gebruiker_id = me`, `evenement_id = X`, `groep_id IS NULL`.
 - **Groepsactiviteit**: `transacties` with `groep_id = G` (any member).
 - **Mijn groep** in an evenement: the first groep (lowest id) of `evenement_id = X` that I'm a member of (`gebruiker_groep`). A user is in at most one groep per evenement (creating or joining one through the app).
-- **Transactie types** and sign: `opwaardering` (+), `ticket` (+), `uitgave` (−), `terugstorting` (−), `overdracht_uit` (−, munten I shared), `overdracht_in` (+, munten shared with me). Unknown types are treated as + . Stored `hoeveelheid` is positive; the API applies the sign.
+- **Transactie types** and sign: `opwaardering` (+), `ticket` (+), `uitgave` (−), `terugstorting` (−), `overdracht_uit` (−, munten I shared), `overdracht_in` (+, munten shared with me). Unknown types are treated as + . Stored `hoeveelheid` has the same sign (MariaDB refuses a wrong one), so the saldo of a wallet is the sum of its transacties.
   Labels: `opwaardering` → "Opwaardering", `ticket` → "Ticket: inbegrepen munten", `uitgave` → "Uitgave", `terugstorting` → "Terugstorting", `overdracht_uit` → "Munten gedeeld", `overdracht_in` → "Munten ontvangen", other → ucfirst(type).
 - **Munten gekocht** per groep lid: SUM(hoeveelheid) of that member's transacties in the groep with type `opwaardering` or `ticket`.
 - **Aandeel** per groep lid: groep saldo split proportional to munten gekocht, rounded with the largest-remainder method so the shares add up to the saldo exactly. If nobody bought anything, every aandeel is 0.
@@ -152,10 +152,24 @@ Same as join, by id: the "Deelnemen" button on the tickets screen when my ticket
 }
 ```
 
-`POST /evenementen/{id}/opwaarderen` `{ munten, voor }` → `{ saldo: number }` *(test betaling)*
-`munten` 1–500, `voor` = `persoonlijk` | `groep`. Books an `opwaarderingen` row (`status` paid, `method` test, `mollie_id` `test_…`,
-`amount` = munten × munt_prijs), an `opwaardering` transactie (with `groep_id` for groep) and the munten on that wallet.
-Returns the new saldo of that wallet. 403 gesloten / test betalingen off; 422 validation, or `voor = groep` while I'm not in a groep.
+`POST /evenementen/{id}/opwaarderingen` `{ munten, voor, idempotency_key }` → `{ opwaardering: Opwaardering }`
+Starts buying munten through Mollie: open `checkout_url` to pay. No munten yet; they are added once Mollie says it is paid.
+`munten` 1–500, `voor` = `persoonlijk` | `groep`. `idempotency_key`: a uuid the app makes **once per purchase** and sends again on every retry (double tap,
+timeout), which gives the same opwaardering back. After a final `status` other than `paid`, make a new key to try again.
+403 gesloten / no Mollie key; 422 validation, not in a groep, or the key was used for another purchase; 502 Mollie refuses it (new key);
+503 Mollie unreachable (retry with the same key).
+
+`GET /opwaarderingen/{id}` → `{ opwaardering: Opwaardering }`
+One of my opwaarderingen, for the app to ask every few seconds while it shows "processing". Asks Mollie itself (at most once per 5 s),
+so it doesn't depend on the webhook. `open` and `pending` can still change; `paid` = the munten are on the saldo. 404 not mine; 429 over 60 per minute.
+```ts
+Opwaardering = {
+  id: number; status: 'open' | 'pending' | 'paid' | 'failed' | 'canceled' | 'expired';
+  munten: number; bedrag: string;
+  voor: 'persoonlijk' | 'groep'; evenement_id: number;
+  checkout_url: string | null;   // null once the status is final
+}
+```
 
 `GET /evenementen/{id}/transacties?filter=alles|opwaarderingen|uitgaven` → `{ transacties: Transactie[] }`
 Persoonlijke transacties, newest first, max 200. `opwaarderingen` = bedrag > 0, `uitgaven` = bedrag < 0. Missing `filter` = `alles`; any other value is a 422.

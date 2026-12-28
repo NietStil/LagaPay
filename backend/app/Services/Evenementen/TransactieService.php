@@ -35,7 +35,7 @@ class TransactieService {
 
                 return [
                     'timestamp' => $transactie->created_at ? $transactie->created_at->format('Y-m-d H:i:s') : null,
-                    'bericht'   => "Je hebt " . $transactie->hoeveelheid . " munten " . $actie,
+                    'bericht'   => "Je hebt " . abs($transactie->hoeveelheid) . " munten " . $actie,
                 ];
             });
     }
@@ -66,7 +66,7 @@ class TransactieService {
                 return [
                     'timestamp' => $transactie->created_at ? $transactie->created_at->format('Y-m-d H:i:s') : null,
                     'bericht'   => ($transactie->gebruiker ? $transactie->gebruiker->voornaam : 'Deelnemer') . " heeft "
-                                   . $transactie->hoeveelheid . " munten "
+                                   . abs($transactie->hoeveelheid) . " munten "
                                    . $actie,
                 ];
             });

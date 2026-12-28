@@ -16,6 +16,7 @@ import type {
   GroepJoinResultaat,
   PersoonlijkOfGroep,
   MijnTickets,
+  Opwaardering,
   ProfielKaarten,
   ProfielUpdate,
   TerminalOverzicht,
@@ -58,14 +59,24 @@ export async function getEvenementOverzicht(id: number | string): Promise<Evenem
   return res.data;
 }
 
-/** Test betaling (no Mollie yet): adds the munten straight away. Returns the new saldo of that wallet. */
-export async function opwaarderen(
+/**
+ * Starts buying munten: pay at `checkout_url`. `sleutel` is one uuid per purchase; sending the same one again (double
+ * tap, retry) continues the same purchase.
+ */
+export async function startOpwaardering(
   evenementId: number | string,
   munten: number,
   voor: PersoonlijkOfGroep,
-): Promise<number> {
-  const res = await apiClient.post(`/evenementen/${evenementId}/opwaarderen`, { munten, voor });
-  return res.data.saldo;
+  sleutel: string,
+): Promise<Opwaardering> {
+  const res = await apiClient.post(`/evenementen/${evenementId}/opwaarderingen`, { munten, voor, idempotency_key: sleutel });
+  return res.data.opwaardering;
+}
+
+/** How my payment is doing. `paid` = the munten are on the saldo. */
+export async function getOpwaardering(id: number | string): Promise<Opwaardering> {
+  const res = await apiClient.get(`/opwaarderingen/${id}`);
+  return res.data.opwaardering;
 }
 
 export async function getTransacties(

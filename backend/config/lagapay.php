@@ -60,12 +60,12 @@ return [
     |--------------------------------------------------------------------------
     |
     | Turns on the development shortcuts, all together:
-    | - test betalingen: until Mollie is built, opwaarderen and tickets kopen
-    |   are booked straight away without a payment (BetaalService);
+    | - test betaling: until tickets are paid through Mollie, tickets kopen is
+    |   booked straight away without a payment (BetaalService);
     | - dev scan: the app can scan your own ticket at the entrance and pay at
     |   a terminal as if your kaart was scanned (otherwise those routes 404).
     | On only for APP_ENV=local, so a production deploy can't hand out free
-    | munten or tickets by accident.
+    | tickets by accident.
     |
     */
 

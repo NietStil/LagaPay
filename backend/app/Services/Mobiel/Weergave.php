@@ -57,7 +57,7 @@ class Weergave {
         ];
     }
 
-    /** Applies the sign of the transactie type to the (positive) stored hoeveelheid. */
+    /** The amount with the sign of its transactie type, whatever sign it came with. */
     public function bedrag(?string $type, int $hoeveelheid): int {
         return in_array($type, self::NEGATIEVE_TYPES, true) ? -abs($hoeveelheid) : abs($hoeveelheid);
     }

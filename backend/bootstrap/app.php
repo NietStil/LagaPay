@@ -21,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::middleware('web')
                 ->domain('organisator.' . parse_url(config('app.url'), PHP_URL_HOST))
                 ->group(__DIR__.'/../routes/organisator.php');
+
+            Route::group([], __DIR__.'/../routes/webhooks.php');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

@@ -1,10 +1,9 @@
 // Screen 14 — Opwaarderen (Opwaarderen.dc.html): choose how many munten to buy.
-// Params: id, voor = 'persoonlijk' (default) | 'groep'. Until Mollie exists this is a test betaling:
-// the munten are added straight away, without paying.
+// Params: id, voor = 'persoonlijk' (default) | 'groep'. Paying happens on Mollie's page; betaald/[id].tsx waits for it.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useLocalSearchParams, type Href } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 
 import {
   Button,
@@ -17,15 +16,15 @@ import {
   SaldoGetal,
   Screen,
   ScreenHeader,
-  goBack,
   kleuren,
   type IconName,
   type PersoonlijkGroep,
 } from '@/components/lagapay';
 import { useApiData } from '@/hooks/use-api-data';
-import { foutmelding, getEvenementOverzicht, opwaarderen } from '@/lib/api/lagapay';
-import { formatEuro, formatMunten } from '@/lib/format';
-import { meld } from '@/lib/melding';
+import { foutmelding, getEvenementOverzicht, startOpwaardering } from '@/lib/api/lagapay';
+import { openBetaalpagina } from '@/lib/betaalpagina';
+import { formatEuro } from '@/lib/format';
+import { nieuweUuid } from '@/lib/uuid';
 
 const VASTE_AANTALLEN = [5, 10, 20, 50];
 const STANDAARD_AANTAL = 20;
@@ -42,6 +41,8 @@ export default function OpwaarderenScreen() {
   const [aantal, setAantal] = useState(STANDAARD_AANTAL);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
+  // The purchase I'm trying to start, kept when that fails so trying again can't make a second payment.
+  const aankoopRef = useRef<{ sleutel: string; munten: number; voor: PersoonlijkGroep } | null>(null);
 
   const kop = (subtitle?: string) => (
     <ScreenHeader title="Opwaarderen" subtitle={subtitle} fallbackHref={terugHref} />
@@ -100,11 +101,20 @@ export default function OpwaarderenScreen() {
   const betaal = async () => {
     setBezig(true);
     setFout(null);
+    // Another amount is another purchase, so a new key.
+    if (aankoopRef.current?.munten !== aantal || aankoopRef.current.voor !== voor) {
+      aankoopRef.current = { sleutel: nieuweUuid(), munten: aantal, voor };
+    }
     try {
-      await opwaarderen(id, aantal, voor);
-      meld(`${formatMunten(aantal)} toegevoegd`, 'Testmodus: er is nog niet echt betaald.');
-      goBack(terugHref);
+      const opwaardering = await startOpwaardering(id, aantal, voor, aankoopRef.current.sleutel);
+      // Replaces this screen: "terug" from there doesn't come back to the pay button.
+      router.replace(`/betaald/${opwaardering.id}`);
+      if (opwaardering.checkout_url) openBetaalpagina(opwaardering.checkout_url);
     } catch (err) {
+      // 422 / 502: this purchase is refused for good, so the next try is a new one. Otherwise (no internet, 503) the
+      // backend may have started it already: the same key continues it.
+      const status = (err as { status?: number }).status;
+      if (status === 422 || status === 502) aankoopRef.current = null;
       setFout(foutmelding(err, 'Opwaarderen lukt niet. Probeer het opnieuw.'));
       setBezig(false);
     }
@@ -170,7 +180,7 @@ export default function OpwaarderenScreen() {
       </View>
 
       <InfoNote icon="info">
-        Testmodus: er wordt nog niet echt betaald. De munten worden meteen aan je saldo toegevoegd.
+        Je betaalt veilig via Mollie. De munten staan op je saldo zodra je betaling binnen is.
       </InfoNote>
     </Screen>
   );

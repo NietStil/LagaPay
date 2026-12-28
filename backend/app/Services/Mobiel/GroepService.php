@@ -123,7 +123,7 @@ class GroepService {
             }
 
             $groep->gebruikers()->attach($gebruiker->id);
-        });
+        }, attempts: 3);
 
         return $groep;
     }

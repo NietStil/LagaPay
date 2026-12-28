@@ -115,6 +115,7 @@ function RootLayoutNav() {
           <Stack.Screen name="t/[code]" options={{ animation: 'fade' }} />
           <Stack.Screen name="m/[code]" options={{ animation: 'fade' }} />
           <Stack.Screen name="k/[code]" options={{ animation: 'fade' }} />
+          <Stack.Screen name="betaald/[id]" />
           <Stack.Screen name="terminal/index" />
           {/* The bar terminal: no swipe back, it is left with "Verlaten". */}
           <Stack.Screen name="terminal/[id]" options={{ gestureEnabled: false }} />

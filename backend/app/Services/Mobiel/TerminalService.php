@@ -7,7 +7,6 @@ use App\Models\Gebruiker;
 use App\Models\Groep;
 use App\Models\Kaart;
 use App\Models\KaartKoppeling;
-use App\Models\Munt;
 use App\Models\MuntOverdracht;
 use App\Models\Product;
 use App\Models\ProductCategorie;
@@ -181,7 +180,8 @@ class TerminalService {
         bool $saldoControleren = true,
     ): array {
         return DB::transaction(function () use ($evenement, $bestelling, $totaal, $gebruiker, $groep, $saldoControleren) {
-            $saldo = $this->saldo($evenement, $gebruiker, $groep, lock: true);
+            // Locked before the saldo is checked, so two terminals can't both spend the same munten.
+            $saldo = $this->portemonnee->vergrendel($gebruiker, $evenement, $groep)->hoeveelheid;
 
             if ($saldoControleren && $saldo < $totaal) {
                 throw new TerminalFout("Niet genoeg munten: het saldo is {$saldo}, de bestelling kost {$totaal}.", 422);
@@ -212,7 +212,7 @@ class TerminalService {
                 'transactie' => $this->verkoop($transactie->load(['gebruiker', 'groep', 'producten.productModel'])),
                 'saldo'      => $saldo - $totaal,
             ];
-        });
+        }, attempts: 3);
     }
 
     /** Terminal Transacties: the sales (uitgaven with producten) of this evenement, newest first. */
@@ -237,7 +237,7 @@ class TerminalService {
             'id'        => $transactie->id,
             'naam'      => $gebruiker ? trim($gebruiker->voornaam . ' ' . $gebruiker->achternaam) : 'Onbekend',
             'groep'     => $this->weergave->groepKort($transactie->groep),
-            'totaal'    => (int) $transactie->hoeveelheid,
+            'totaal'    => abs((int) $transactie->hoeveelheid),
             'datum'     => $this->weergave->datum($transactie->created_at),
             'producten' => $transactie->producten->map(fn (TransactieProduct $regel) => [
                 'naam'   => $regel->productModel?->naam ?? 'Verwijderd product',
@@ -287,23 +287,6 @@ class TerminalService {
         }
 
         return [$gebruiker, $this->toegang->betaalGroep($gebruiker->id, $evenement->id)];
-    }
-
-    /** Saldo of the wallet (sum of its munten rows, see API.md), optionally locking the rows. */
-    protected function saldo(Evenement $evenement, Gebruiker $gebruiker, ?Groep $groep, bool $lock = false): int {
-        $query = Munt::query()
-            ->where('evenement_id', $evenement->id)
-            ->when(
-                $groep,
-                fn ($query) => $query->where('groep_id', $groep->id),
-                fn ($query) => $query->where('gebruiker_id', $gebruiker->id)->whereNull('groep_id'),
-            );
-
-        if ($lock) {
-            $query->lockForUpdate();
-        }
-
-        return (int) $query->get(['hoeveelheid'])->sum('hoeveelheid');
     }
 
     /**

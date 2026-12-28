@@ -60,6 +60,21 @@ export interface Transactie {
   gebruiker: { id: number; voornaam: string } | null;
 }
 
+/** Same as Mollie's; `open` and `pending` can still change, the others are final. */
+export type OpwaarderingStatus = 'open' | 'pending' | 'paid' | 'failed' | 'canceled' | 'expired';
+
+export interface Opwaardering {
+  id: number;
+  status: OpwaarderingStatus;
+  munten: number;
+  /** Euros, e.g. "22.00". */
+  bedrag: string;
+  voor: PersoonlijkOfGroep;
+  evenement_id: number;
+  /** Where to pay; null once it is finished. */
+  checkout_url: string | null;
+}
+
 export type TransactieFilter = 'alles' | 'opwaarderingen' | 'uitgaven';
 
 export interface EvenementOverzicht {

@@ -14,6 +14,7 @@ use App\Models\ProductCategorie;
 use App\Models\Terminal;
 use App\Services\Evenementen\DeelnemersService;
 use App\Services\Evenementen\EvenementService;
+use App\Services\Evenementen\TransactieService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
@@ -148,7 +149,10 @@ class TerminalApiTest extends TestCase
             ->assertJsonPath('transactie.naam', 'Sanne Vries')
             ->assertJsonPath('transactie.producten.0', ['naam' => 'Pils', 'aantal' => 2, 'prijs' => 3]);
 
-        $this->assertDatabaseHas('transacties', ['gebruiker_id' => $klant->id, 'type' => 'uitgave', 'hoeveelheid' => 8, 'groep_id' => null]);
+        $this->assertDatabaseHas('transacties', ['gebruiker_id' => $klant->id, 'type' => 'uitgave', 'hoeveelheid' => -8, 'groep_id' => null]);
+        // Stored negative, but the organisator reads it without a minus.
+        $activiteit = app(TransactieService::class)->evenementGebruikerTransacties($evenement->id, [$klant]);
+        $this->assertSame('Je hebt 8 munten uitgegeven', $activiteit[0]['transacties'][0]['bericht']);
         $this->assertSame(2, DB::table('transactie_producten')->count());
         $this->assertDatabaseHas('transactie_producten', ['product' => $pils->id, 'aantal' => 2]);
         $this->assertSame(2, (int) Munt::where('gebruiker_id', $klant->id)->sum('hoeveelheid'));
@@ -218,7 +222,7 @@ class TerminalApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('saldo', 6)
             ->assertJsonPath('transactie.groep.id', $groep->id);
-        $this->assertDatabaseHas('transacties', ['gebruiker_id' => $klant->id, 'groep_id' => $groep->id, 'type' => 'uitgave', 'hoeveelheid' => 3]);
+        $this->assertDatabaseHas('transacties', ['gebruiker_id' => $klant->id, 'groep_id' => $groep->id, 'type' => 'uitgave', 'hoeveelheid' => -3]);
 
         // Switched back to Persoonlijk: the same kaart pays from the persoonlijk wallet.
         $betaalbron(null);
@@ -309,7 +313,7 @@ class TerminalApiTest extends TestCase
             ->assertJsonPath('transactie.totaal', 6)
             ->assertJsonPath('transactie.groep', null)
             ->assertJsonPath('saldo', -6);
-        $this->assertDatabaseHas('transacties', ['gebruiker_id' => $ik->id, 'groep_id' => null, 'type' => 'uitgave', 'hoeveelheid' => 6]);
+        $this->assertDatabaseHas('transacties', ['gebruiker_id' => $ik->id, 'groep_id' => null, 'type' => 'uitgave', 'hoeveelheid' => -6]);
 
         // Groep selected: my groep's wallet pays.
         $groep = Groep::factory()->create(['evenement_id' => $evenement->id]);
@@ -321,25 +325,12 @@ class TerminalApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('transactie.groep.id', $groep->id)
             ->assertJsonPath('saldo', 4);
-        $this->assertDatabaseHas('transacties', ['gebruiker_id' => $ik->id, 'groep_id' => $groep->id, 'type' => 'uitgave', 'hoeveelheid' => 6]);
+        $this->assertDatabaseHas('transacties', ['gebruiker_id' => $ik->id, 'groep_id' => $groep->id, 'type' => 'uitgave', 'hoeveelheid' => -6]);
 
         // The klant's kaart never paid.
         $this->assertDatabaseMissing('transacties', ['gebruiker_id' => $klant->id]);
         $this->assertSame(2, DB::table('transactie_producten')->count());
         $this->getJson($this->url("/terminals/{$evenement->id}/transacties"))->assertJsonCount(2, 'transacties');
-    }
-
-    public function test_opwaarderen_koppelt_de_transactie_aan_de_opwaardering(): void
-    {
-        $ik = $this->inloggen();
-        $evenement = $this->evenement();
-        $this->deelnemer($ik, $evenement);
-        config(['lagapay.is_local' => true]);
-
-        $this->postJson($this->url("/evenementen/{$evenement->id}/opwaarderen"), ['munten' => 5, 'voor' => 'persoonlijk'])->assertOk();
-
-        $opwaardering = DB::table('opwaarderingen')->first();
-        $this->assertDatabaseHas('transacties', ['type' => 'opwaardering', 'opwaardering_id' => $opwaardering->id]);
     }
 
     private function url(string $pad): string
