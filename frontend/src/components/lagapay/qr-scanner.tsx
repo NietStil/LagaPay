@@ -26,7 +26,7 @@ export interface QrScannerProps {
 }
 
 /**
- * QR scanner area content: camera with the purple frame, plus every state around it (no camera, asking for
+ * QR scanner area content: camera with the teal frame, plus every state around it (no camera, asking for
  * permission, denied, camera error). Place it inside a sized container with `overflow-hidden` and centered
  * content (Evenement toevoegen, Terminal koppelen, terminal Scan tab). Asks for the camera once by itself.
  */
@@ -90,7 +90,7 @@ export function QrScanner({
     );
   }
   if (!permissie || cameraAanwezig === null) {
-    return <ActivityIndicator size="large" color={kleuren.purple300} />;
+    return <ActivityIndicator size="large" color={kleuren.accent} />;
   }
   if (!permissie.granted) {
     if (permissie.canAskAgain) {
@@ -133,29 +133,29 @@ export function QrScanner({
       ) : null}
       <ScanKader />
       <View className="pointer-events-none absolute bottom-5 left-0 right-0 items-center">
-        <View className="rounded-full bg-zinc-950/70 px-3 py-1.5">
-          <Text className="text-[13px] text-zinc-300">{hint}</Text>
+        <View className="rounded-full bg-ocean-bg/70 px-3 py-1.5">
+          <Text className="text-sm text-ocean-tekst">{hint}</Text>
         </View>
       </View>
       {bezig ? (
-        <View className="absolute inset-0 items-center justify-center gap-3 bg-zinc-950/80">
-          <ActivityIndicator size="large" color={kleuren.purple300} />
-          <Text className="text-[15px] font-semibold text-zinc-50">{bezigLabel}</Text>
+        <View className="absolute inset-0 items-center justify-center gap-3 bg-ocean-bg/80">
+          <ActivityIndicator size="large" color={kleuren.accent} />
+          <Text className="text-[15px] font-semibold text-ocean-tekst">{bezigLabel}</Text>
         </View>
       ) : null}
     </>
   );
 }
 
-/** 240x240 frame with purple-300 corners and a purple-700 scan line. */
+/** 240x240 frame with accent corners and a accent scan line. */
 function ScanKader() {
   return (
     <View className="pointer-events-none h-60 w-60">
-      <View className="absolute left-0 top-0 h-11 w-11 rounded-tl-2xl border-l-[5px] border-t-[5px] border-purple-300" />
-      <View className="absolute right-0 top-0 h-11 w-11 rounded-tr-2xl border-r-[5px] border-t-[5px] border-purple-300" />
-      <View className="absolute bottom-0 left-0 h-11 w-11 rounded-bl-2xl border-b-[5px] border-l-[5px] border-purple-300" />
-      <View className="absolute bottom-0 right-0 h-11 w-11 rounded-br-2xl border-b-[5px] border-r-[5px] border-purple-300" />
-      <View className="absolute left-6 right-6 top-1/2 h-0.5 rounded-sm bg-purple-700" />
+      <View className="absolute left-0 top-0 h-11 w-11 rounded-tl-2xl border-l-[5px] border-t-[5px] border-ocean-accent" />
+      <View className="absolute right-0 top-0 h-11 w-11 rounded-tr-2xl border-r-[5px] border-t-[5px] border-ocean-accent" />
+      <View className="absolute bottom-0 left-0 h-11 w-11 rounded-bl-2xl border-b-[5px] border-l-[5px] border-ocean-accent" />
+      <View className="absolute bottom-0 right-0 h-11 w-11 rounded-br-2xl border-b-[5px] border-r-[5px] border-ocean-accent" />
+      <View className="absolute left-6 right-6 top-1/2 h-0.5 rounded-sm bg-ocean-accent" />
     </View>
   );
 }
@@ -166,8 +166,8 @@ function ScanMelding({ icon, titel, tekst, actie }: { icon: IconName; titel: str
     <View className="w-full items-center gap-3.5 px-6">
       <IconBox icon={icon} variant="muted" size={52} />
       <View className="items-center">
-        <Text className="text-center text-base font-semibold text-zinc-50">{titel}</Text>
-        <Text className="mt-1 text-center text-[13px] leading-5 text-zinc-400">{tekst}</Text>
+        <Text className="text-center text-base font-semibold text-ocean-tekst">{titel}</Text>
+        <Text className="mt-1 text-center text-sm leading-5 text-ocean-zacht">{tekst}</Text>
       </View>
       {actie ? <View className="self-stretch">{actie}</View> : null}
     </View>

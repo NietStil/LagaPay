@@ -44,11 +44,11 @@ export function TerminalTabBar({ state, descriptors, emitter, navigateToTab, eve
   const knop = 'flex-1 items-center justify-center gap-1 py-1 active:opacity-70';
 
   return (
-    <View accessibilityRole="tablist" className="flex-row border-t border-zinc-800 bg-zinc-950 px-2 pb-2.5 pt-2">
+    <View accessibilityRole="tablist" className="flex-row border-t border-ocean-lijn bg-ocean-bg px-2 pb-2.5 pt-2">
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
         const focused = state.index === index;
-        const color = focused ? kleuren.purple300 : kleuren.zinc400;
+        const color = focused ? kleuren.accent : kleuren.zacht;
         const label = typeof options.title === 'string' ? options.title : route.name;
 
         const onPress = () => {
@@ -84,11 +84,11 @@ export function TerminalTabBar({ state, descriptors, emitter, navigateToTab, eve
         className={knop}
       >
         {verlaten ? (
-          <ActivityIndicator size="small" color={kleuren.zinc400} />
+          <ActivityIndicator size="small" color={kleuren.zacht} />
         ) : (
-          <Icon name="verlaten" size={22} color={kleuren.zinc400} />
+          <Icon name="verlaten" size={22} color={kleuren.zacht} />
         )}
-        <Text className="text-[11px] font-semibold text-zinc-400">Verlaten</Text>
+        <Text className="text-[11px] font-semibold text-ocean-zacht">Verlaten</Text>
       </Pressable>
     </View>
   );

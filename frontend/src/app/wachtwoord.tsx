@@ -137,8 +137,8 @@ export default function WachtwoordScreen() {
               hitSlop={8}
               className="mt-2 flex-row items-center gap-2 self-start active:opacity-70"
             >
-              <Text className="text-[13px] font-semibold text-purple-300">Wachtwoord vergeten?</Text>
-              {linkBezig ? <ActivityIndicator size="small" color={kleuren.purple300} /> : null}
+              <Text className="text-sm font-semibold text-ocean-accent">Wachtwoord vergeten?</Text>
+              {linkBezig ? <ActivityIndicator size="small" color={kleuren.accent} /> : null}
             </Pressable>
           </View>
         ) : null}

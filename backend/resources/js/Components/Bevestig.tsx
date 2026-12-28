@@ -47,7 +47,7 @@ function BevestigPopup({ titel, tekst, opties, onSluit }: { titel: string; tekst
         return () => window.removeEventListener('keydown', toets);
     }, [onSluit]);
 
-    const knop = 'flex-1 py-3 rounded-[14px] text-[15px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500';
+    const knop = 'flex-1 py-3 rounded-[14px] text-[15px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ocean-accent';
 
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 px-6 font-sans" onClick={() => onSluit(false)}>
@@ -56,25 +56,25 @@ function BevestigPopup({ titel, tekst, opties, onSluit }: { titel: string; tekst
                 aria-modal="true"
                 aria-labelledby="bevestig-titel"
                 aria-describedby="bevestig-tekst"
-                className="w-full max-w-[380px] space-y-5 rounded-3xl border border-zinc-800 bg-zinc-900 p-5 shadow-2xl"
+                className="w-full max-w-[380px] space-y-5 rounded-3xl border border-ocean-lijn bg-ocean-vlak p-5 shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="space-y-1.5">
-                    <h2 id="bevestig-titel" className="text-lg font-bold text-zinc-50">
+                    <h2 id="bevestig-titel" className="text-lg font-bold text-ocean-tekst">
                         {titel}
                     </h2>
-                    <p id="bevestig-tekst" className="text-sm leading-5 text-zinc-400">
+                    <p id="bevestig-tekst" className="text-sm leading-5 text-ocean-zacht">
                         {tekst}
                     </p>
                 </div>
                 <div className="flex gap-3">
-                    <button ref={annuleerKnop} type="button" onClick={() => onSluit(false)} className={`${knop} bg-zinc-900 border border-zinc-700 text-zinc-50 hover:bg-zinc-800`}>
+                    <button ref={annuleerKnop} type="button" onClick={() => onSluit(false)} className={`${knop} bg-ocean-vlak border border-ocean-lijn text-ocean-tekst hover:bg-ocean-lijn`}>
                         {annuleerLabel}
                     </button>
                     <button
                         type="button"
                         onClick={() => onSluit(true)}
-                        className={`${knop} ${destructief ? 'bg-red-950 border border-red-900 text-rose-300 hover:bg-red-900/60' : 'bg-purple-700 text-white hover:bg-purple-600'}`}
+                        className={`${knop} ${destructief ? 'bg-ocean-rood border border-ocean-rood text-ocean-tekst hover:brightness-110' : 'bg-ocean-accent text-ocean-bg hover:bg-ocean-accent/85'}`}
                     >
                         {bevestigLabel}
                     </button>

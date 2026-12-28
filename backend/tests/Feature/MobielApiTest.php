@@ -69,6 +69,23 @@ class MobielApiTest extends TestCase
         $this->getJson($this->url('/evenementen'))->assertOk()->assertExactJson(['evenementen' => []]);
     }
 
+    public function test_evenement_met_tickets_pas_zichtbaar_na_scan(): void
+    {
+        $ik = $this->inloggen();
+        $evenement = $this->evenement(['open' => true, 'heeft_tickets' => true]);
+        $this->deelnemer($ik, $evenement);
+        $ticket = Ticket::create(['evenement_id' => $evenement->id, 'naam' => 'Dag', 'prijs' => 10]);
+        $ik->tickets()->attach($ticket->id);
+
+        $this->getJson($this->url('/evenementen'))->assertOk()->assertJsonCount(0, 'evenementen');
+        $this->getJson($this->url("/evenementen/{$evenement->id}"))->assertNotFound();
+
+        DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->update(['gebruikt' => true]);
+
+        $this->getJson($this->url('/evenementen'))->assertOk()->assertJsonCount(1, 'evenementen');
+        $this->getJson($this->url("/evenementen/{$evenement->id}"))->assertOk();
+    }
+
     public function test_evenementen_lijst_met_persoonlijk_saldo_en_volgorde(): void
     {
         $ik = $this->inloggen();
@@ -106,10 +123,41 @@ class MobielApiTest extends TestCase
             'eind_datum'          => $open->eind_datum->toIso8601String(),
             'telefoon_betaling'   => $open->telefoon_betaling,
             'munten_terugstorten' => $open->munten_terugstorten,
-            'heeft_tickets'       => true,
+            'heeft_tickets'       => false,
             'munt_prijs'          => '1.50',
             'saldo'               => 15,
+            'groep'               => null,
+            'betaalbron'          => null,
         ]);
+    }
+
+    public function test_evenementen_lijst_met_groepssaldo_en_betaalbron(): void
+    {
+        $ik = $this->inloggen();
+        $ander = Gebruiker::factory()->create();
+        $evenement = $this->evenement();
+        $this->deelnemer($ik, $evenement);
+
+        $groep = Groep::factory()->create(['evenement_id' => $evenement->id]);
+        $vreemd = Groep::factory()->create(['evenement_id' => $evenement->id]);
+        $groep->gebruikers()->attach([$ik->id, $ander->id]);
+        $this->munten($ik, $evenement, 5);
+        $this->munten($ik, $evenement, 10, $groep);
+        $this->munten($ander, $evenement, 30, $groep);
+        $this->munten($ander, $evenement, 99, $vreemd);
+
+        $lijst = fn () => $this->getJson($this->url('/evenementen'))->assertOk()
+            ->assertJsonPath('evenementen.0.saldo', 5);
+        $verwacht = ['id' => $groep->id, 'naam' => $groep->naam, 'saldo' => 40];
+
+        $lijst()->assertJsonPath('evenementen.0.groep', $verwacht)->assertJsonPath('evenementen.0.betaalbron', null);
+
+        $this->putJson($this->url("/evenementen/{$evenement->id}/betaalbron"), ['soort' => 'groep'])->assertOk();
+        $lijst()->assertJsonPath('evenementen.0.groep', $verwacht)->assertJsonPath('evenementen.0.betaalbron', $groep->id);
+
+        // No longer in the groep: back to my own saldo.
+        $groep->gebruikers()->detach($ik->id);
+        $lijst()->assertJsonPath('evenementen.0.groep', null)->assertJsonPath('evenementen.0.betaalbron', null);
     }
 
     public function test_overzicht_en_transacties_met_teken_en_filter(): void
@@ -1341,7 +1389,7 @@ class MobielApiTest extends TestCase
 
     private function evenement(array $attributen = []): Evenement
     {
-        return Evenement::factory()->create($attributen + ['open' => true, 'heeft_tickets' => true, 'munt_prijs' => 2.25]);
+        return Evenement::factory()->create($attributen + ['open' => true, 'heeft_tickets' => false, 'munt_prijs' => 2.25]);
     }
 
     private function deelnemer(Gebruiker $gebruiker, Evenement $evenement, bool $geblokkeerd = false, $bijgewerkt = null): void

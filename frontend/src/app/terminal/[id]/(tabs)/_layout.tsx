@@ -15,7 +15,7 @@ export default function TerminalTabsLayout() {
   return (
     <Tabs
       tabBar={(props) => <TerminalTabBar {...props} evenementId={id} />}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: kleuren.zinc950 } }}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: kleuren.bg } }}
     >
       <Tabs.Screen name="transacties" options={{ title: 'Transacties' }} />
       <Tabs.Screen name="index" options={{ title: 'Producten' }} />

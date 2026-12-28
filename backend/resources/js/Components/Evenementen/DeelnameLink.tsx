@@ -152,9 +152,9 @@ export default function DeelnameLink({ evenement, soort = 'deelnemen' }: Deelnam
     const knop = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors';
 
     return (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-4 shadow-lg">
-            <h2 className="text-lg font-bold text-white pb-3 border-b border-zinc-800 flex items-center gap-2">
-                <svg className="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+        <div className="bg-ocean-vlak border border-ocean-lijn rounded-2xl p-6 space-y-4 shadow-lg">
+            <h2 className="text-lg font-bold text-ocean-tekst pb-3 border-b border-ocean-lijn flex items-center gap-2">
+                <svg className="w-5 h-5 text-ocean-zacht" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2" />
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 9h2v2H9zM13 13h2v2h-2zM13 9h2M9 13v2" />
                 </svg>
@@ -170,12 +170,12 @@ export default function DeelnameLink({ evenement, soort = 'deelnemen' }: Deelnam
                             className="w-full h-full"
                         />
                     ) : (
-                        <div className="w-full h-full rounded-lg bg-zinc-200 animate-pulse" />
+                        <div className="w-full h-full rounded-lg bg-ocean-tekst animate-pulse" />
                     )}
                 </div>
 
                 <div className="flex-1 min-w-0 space-y-4">
-                    <p className="text-sm text-zinc-400">
+                    <p className="text-sm text-ocean-zacht">
                         {terminal ? (
                             <>
                                 Barmedewerkers scannen deze QR-code in de LagaPay app (Profiel &rarr; Terminal worden)
@@ -196,13 +196,13 @@ export default function DeelnameLink({ evenement, soort = 'deelnemen' }: Deelnam
                             value={link}
                             onFocus={(e) => e.currentTarget.select()}
                             aria-label={terminal ? 'Terminalcode' : 'Deelnamelink'}
-                            className={`flex-1 min-w-0 px-3 py-2.5 bg-zinc-950 border border-zinc-800 rounded-xl font-mono text-purple-300 focus:outline-none focus:border-purple-500 ${
+                            className={`flex-1 min-w-0 px-3 py-2.5 bg-ocean-bg border border-ocean-rand rounded-xl font-mono text-ocean-tekst focus:outline-none focus:border-ocean-accent ${
                                 terminal ? 'text-base sm:text-lg tracking-wider' : 'text-xs sm:text-sm'
                             }`}
                         />
                         <button
                             onClick={handleKopieer}
-                            className={`${knop} shrink-0 bg-purple-700 hover:bg-purple-800 text-white shadow-md shadow-purple-950/40`}
+                            className={`${knop} shrink-0 bg-ocean-accent hover:bg-ocean-accent/85 text-ocean-bg shadow-md`}
                         >
                             {gekopieerd ? 'Gekopieerd' : terminal ? 'Kopieer code' : 'Kopieer link'}
                         </button>
@@ -210,7 +210,7 @@ export default function DeelnameLink({ evenement, soort = 'deelnemen' }: Deelnam
 
                     <div className="flex flex-wrap gap-2">
                         {kanDelen && (
-                            <button onClick={handleDelen} className={`${knop} bg-zinc-800 hover:bg-zinc-700 text-zinc-100`}>
+                            <button onClick={handleDelen} className={`${knop} bg-ocean-lijn hover:bg-ocean-lijn text-ocean-tekst`}>
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7M16 6l-4-4-4 4M12 2v13" />
                                 </svg>
@@ -220,7 +220,7 @@ export default function DeelnameLink({ evenement, soort = 'deelnemen' }: Deelnam
                         <button
                             onClick={handleDownloadPng}
                             disabled={!png}
-                            className={`${knop} bg-zinc-800 hover:bg-zinc-700 text-zinc-100 disabled:opacity-50`}
+                            className={`${knop} bg-ocean-lijn hover:bg-ocean-lijn text-ocean-tekst disabled:opacity-50`}
                         >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
@@ -230,7 +230,7 @@ export default function DeelnameLink({ evenement, soort = 'deelnemen' }: Deelnam
                         <button
                             onClick={handleDownloadSvg}
                             disabled={!svg}
-                            className={`${knop} bg-zinc-800 hover:bg-zinc-700 text-zinc-100 disabled:opacity-50`}
+                            className={`${knop} bg-ocean-lijn hover:bg-ocean-lijn text-ocean-tekst disabled:opacity-50`}
                         >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
@@ -240,13 +240,13 @@ export default function DeelnameLink({ evenement, soort = 'deelnemen' }: Deelnam
                     </div>
 
                     {!evenement.open && (
-                        <p className="text-xs text-zinc-500">
+                        <p className="text-xs text-ocean-zacht">
                             {terminal
                                 ? 'Dit evenement is gesloten. Toestellen kunnen geen terminal meer worden.'
                                 : 'Dit evenement is gesloten. Nieuwe deelnemers kunnen niet meer meedoen via deze link.'}
                         </p>
                     )}
-                    {fout && <p className="text-xs text-red-400">{fout}</p>}
+                    {fout && <p className="text-xs text-rose-300">{fout}</p>}
                 </div>
             </div>
         </div>

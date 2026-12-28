@@ -2,7 +2,7 @@
 // or by typing the evenement code (or pasting a link). Evenementen with tickets open their tickets screen.
 
 import { useRef, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 
 import {
@@ -13,8 +13,8 @@ import {
   Screen,
   ScreenHeader,
   TabTitle,
-  kleuren,
 } from '@/components/lagapay';
+import { TekstVeld } from '@/components/tabs/tekst-veld';
 import { foutmelding } from '@/lib/api/lagapay';
 import { openEvenementLink, openGroepLink } from '@/lib/deelnemen';
 import { TICKET_QR_VOORVOEGSEL, parseLagaPayLink, type LagaPayLink } from '@/lib/links';
@@ -26,7 +26,6 @@ export default function ToevoegenScreen() {
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
   const [code, setCode] = useState('');
-  const [codeFocus, setCodeFocus] = useState(false);
 
   const bezigRef = useRef(false);
 
@@ -105,12 +104,12 @@ export default function ToevoegenScreen() {
 
       <View>
         <TabTitle>Evenement toevoegen</TabTitle>
-        <Text className="mt-2 text-[15px] leading-[22px] text-zinc-400">
+        <Text className="mt-2 text-[15px] leading-[22px] text-ocean-zacht">
           Scan de QR-code van het evenement of vul de evenementcode in om deel te nemen of tickets te kopen.
         </Text>
       </View>
 
-      <View className="h-[420px] items-center justify-center overflow-hidden rounded-[28px] border border-zinc-800 bg-[#131316]">
+      <View className="h-[320px] items-center justify-center overflow-hidden rounded-[28px] bg-ocean-vlak">
         <QrScanner
           onScan={(data) => void verwerkScan(data)}
           bezig={bezig}
@@ -123,29 +122,19 @@ export default function ToevoegenScreen() {
       {fout ? <ErrorBanner message={fout} /> : null}
 
       <View className="gap-3">
-        <Text className="text-xs font-semibold uppercase tracking-wider text-zinc-300">Of vul de evenementcode in</Text>
-        <TextInput
+        <TekstVeld
+          label="Of vul de evenementcode in"
           value={code}
           onChangeText={(waarde) => {
             setCode(waarde);
             if (fout) setFout(null);
           }}
-          accessibilityLabel="Evenementcode"
           placeholder="Code of link van het evenement"
-          placeholderTextColor={kleuren.zinc500}
-          selectionColor={kleuren.purple300}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="go"
           editable={!bezig}
           onSubmitEditing={() => void verwerkCode()}
-          onFocus={() => setCodeFocus(true)}
-          onBlur={() => setCodeFocus(false)}
-          className={`w-full rounded-2xl border bg-zinc-900 px-4 py-4 text-base text-white ${
-            codeFocus ? 'border-purple-700' : 'border-zinc-800'
-          }`}
-          // Web: no browser focus ring; the border shows the focus instead.
-          style={{ outlineWidth: 0 }}
         />
         <Button title="Toevoegen" onPress={() => void verwerkCode()} loading={bezig} disabled={!code.trim()} />
       </View>

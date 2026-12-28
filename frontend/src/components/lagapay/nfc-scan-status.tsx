@@ -25,8 +25,8 @@ export function NfcScanStatus({ status, bezig, bezigTekst = 'Kaart koppelen…',
   if (bezig) {
     return (
       <View className="mt-4 flex-row items-center gap-2">
-        <ActivityIndicator size="small" color={kleuren.purple300} />
-        <Text className="text-[13px] text-zinc-400">{bezigTekst}</Text>
+        <ActivityIndicator size="small" color={kleuren.accent} />
+        <Text className="text-sm text-ocean-zacht">{bezigTekst}</Text>
       </View>
     );
   }
@@ -42,7 +42,7 @@ export function NfcScanStatus({ status, bezig, bezigTekst = 'Kaart koppelen…',
   if (status !== 'klaar') {
     return (
       <View className="mt-4 items-center gap-3 px-6">
-        <Text className="text-center text-[13px] text-zinc-400">{melding[status]}</Text>
+        <Text className="text-center text-sm text-ocean-zacht">{melding[status]}</Text>
         {status === 'uit' ? (
           <Button title="Opnieuw proberen" variant="secondary" size="sm" onPress={onOpnieuw} />
         ) : null}

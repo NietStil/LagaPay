@@ -18,10 +18,10 @@ export interface Paginering<T> {
     next_page_url: string | null;
 }
 
-export const kaart = 'bg-zinc-900 border border-zinc-800 rounded-2xl';
+export const kaart = 'bg-ocean-vlak border border-ocean-lijn rounded-2xl';
 
 export const invoer =
-    'w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500 transition-colors';
+    'w-full px-3 py-2 bg-ocean-bg border border-ocean-rand rounded-xl text-sm text-ocean-tekst placeholder-ocean-zacht focus:outline-none focus:border-ocean-accent transition-colors';
 
 export function volledigeNaam(g: { voornaam: string; tussenvoegsels?: string | null; achternaam: string }): string {
     return [g.voornaam, g.tussenvoegsels, g.achternaam].filter(Boolean).join(' ');
@@ -37,16 +37,16 @@ export const datum = (d: string | null | undefined) => (d ? new Date(d).toLocale
 export function RolBadge({ rol }: { rol: string }) {
     const stijl =
         rol === 'admin'
-            ? 'bg-purple-700/30 text-purple-100 border-purple-600/60'
+            ? 'bg-ocean-accent/15 text-ocean-tekst border-ocean-accent/60'
             : rol === 'organizator'
-              ? 'bg-purple-950 text-purple-200 border-purple-800/60'
-              : 'bg-zinc-800/60 text-zinc-300 border-zinc-700';
+              ? 'bg-ocean-accent/15 text-ocean-tekst border-ocean-accent/60'
+              : 'bg-ocean-lijn/60 text-ocean-tekst border-ocean-lijn';
     return <span className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full border ${stijl}`}>{rol}</span>;
 }
 
 export function VerwijderdBadge({ op }: { op: string }) {
     return (
-        <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-red-950 text-rose-300 border-red-900">
+        <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-rose-300/10 text-rose-300 border-rose-300/50">
             verwijderd {datum(op)}
         </span>
     );
@@ -79,7 +79,7 @@ export function RolKiezer({ gebruiker }: { gebruiker: { id: number; rol: Rol; vo
             value={gebruiker.rol}
             disabled={bezig}
             onChange={(e) => wijzig(e.target.value as Rol)}
-            className="bg-zinc-950 border border-zinc-800 rounded-lg text-xs text-zinc-200 px-2 py-1 focus:outline-none focus:border-purple-500"
+            className="bg-ocean-bg border border-ocean-rand rounded-lg text-xs text-ocean-tekst px-2 py-1 focus:outline-none focus:border-ocean-accent"
             aria-label={`Rol van ${volledigeNaam(gebruiker)}`}
         >
             {ROLLEN.map((r) => (
@@ -115,7 +115,7 @@ export function OpenSchakelaar({ evenement }: { evenement: { id: number; naam: s
             aria-label={`${evenement.naam} ${evenement.open ? 'sluiten' : 'openen'}`}
             disabled={bezig}
             onClick={wissel}
-            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50 ${evenement.open ? 'bg-purple-700' : 'bg-zinc-700'}`}
+            className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50 ${evenement.open ? 'bg-ocean-accent' : 'bg-ocean-lijn'}`}
         >
             <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${evenement.open ? 'left-[18px]' : 'left-0.5'}`} />
         </button>
@@ -138,9 +138,9 @@ export function Zoekveld({ pad, waarde, filters = {}, placeholder }: { pad: stri
 
 export function Bladeren({ pagina }: { pagina: Paginering<unknown> }) {
     if (pagina.last_page <= 1) return null;
-    const knop = 'px-3 py-1.5 rounded-xl border border-zinc-800 text-sm text-zinc-300 hover:border-zinc-700 hover:text-white';
+    const knop = 'px-3 py-1.5 rounded-xl border border-ocean-lijn text-sm text-ocean-tekst hover:border-ocean-lijn hover:text-ocean-tekst';
     return (
-        <div className="flex items-center justify-between text-sm text-zinc-400">
+        <div className="flex items-center justify-between text-sm text-ocean-zacht">
             <span>
                 Pagina {pagina.current_page} van {pagina.last_page} · {getal(pagina.total)} totaal
             </span>
@@ -163,15 +163,15 @@ export function Bladeren({ pagina }: { pagina: Paginering<unknown> }) {
 export function LegeRij({ kolommen, tekst }: { kolommen: number; tekst: string }) {
     return (
         <tr>
-            <td colSpan={kolommen} className="px-4 py-10 text-center text-sm text-zinc-500">
+            <td colSpan={kolommen} className="px-4 py-10 text-center text-sm text-ocean-zacht">
                 {tekst}
             </td>
         </tr>
     );
 }
 
-export const th = 'px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-zinc-500';
-export const td = 'px-4 py-3 text-sm text-zinc-300';
+export const th = 'px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-ocean-zacht';
+export const td = 'px-4 py-3 text-sm text-ocean-tekst';
 
 /* ---------- Expandable rows: details loaded as JSON when a row opens ---------- */
 
@@ -204,7 +204,7 @@ export async function haalJson<T>(url: string): Promise<T> {
 
 export function Chevron({ open }: { open: boolean }) {
     return (
-        <svg className={`w-4 h-4 text-purple-400 transition-transform duration-200 shrink-0 ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+        <svg className={`w-4 h-4 text-ocean-accent transition-transform duration-200 shrink-0 ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
     );
@@ -213,16 +213,16 @@ export function Chevron({ open }: { open: boolean }) {
 /** The panel under an opened row (same look as the organisator's Deelnemers dropdown). */
 export function UitklapPaneel({ kolommen, children }: { kolommen: number; children: React.ReactNode }) {
     return (
-        <tr className="bg-zinc-900/90 border-l-4 border-l-purple-500">
+        <tr className="bg-ocean-vlak/90 border-l-4 border-l-ocean-accent">
             <td colSpan={kolommen} className="px-6 pb-5 pt-1">
-                <div className="pt-3 border-t border-zinc-800/80">{children}</div>
+                <div className="pt-3 border-t border-ocean-lijn/80">{children}</div>
             </td>
         </tr>
     );
 }
 
 export function Laden({ fout }: { fout?: string | null }) {
-    return <p className={`py-4 text-sm ${fout ? 'text-rose-400' : 'text-zinc-500'}`}>{fout ?? 'Laden…'}</p>;
+    return <p className={`py-4 text-sm ${fout ? 'text-rose-300' : 'text-ocean-zacht'}`}>{fout ?? 'Laden…'}</p>;
 }
 
 export interface TransactieRij {
@@ -281,6 +281,6 @@ export function TransactieGeschiedenis({ eerste, meerUrl, leegTekst }: { eerste:
 }
 
 export const kleineKnop = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap';
-export const rodeKnop = `${kleineKnop} bg-red-950 border-red-900 text-rose-300 hover:bg-red-900/60`;
-export const groeneKnop = `${kleineKnop} border-emerald-800 text-emerald-300 hover:bg-emerald-950/60`;
-export const grijzeKnop = `${kleineKnop} border-zinc-700 text-zinc-300 hover:bg-zinc-800`;
+export const rodeKnop = `${kleineKnop} bg-rose-300/10 border-rose-300/50 text-rose-300 hover:bg-rose-300/20`;
+export const groeneKnop = `${kleineKnop} border-ocean-accent text-ocean-accent hover:bg-ocean-accent/15`;
+export const grijzeKnop = `${kleineKnop} border-ocean-lijn text-ocean-tekst hover:bg-ocean-lijn`;

@@ -13,12 +13,12 @@ export interface KalenderEvenement {
 }
 
 
-/** Bar colours per status: open green, gepland blue, gesloten grey (like the status badges). `actief` is hover/focus:
- *  set for every part of the evenement at once, so a bar that crosses weeks lights up as a whole. */
+/** Bar colours per status: open filled, gepland outlined, gesloten dim. `actief` is hover/focus: set for every part
+ *  of the evenement at once, so a bar that crosses weeks lights up as a whole. */
 const BALK: Record<EvenementStatus, { rust: string; actief: string }> = {
-    open: { rust: 'bg-emerald-950 text-emerald-300 border-emerald-800/70', actief: 'bg-emerald-800 text-emerald-50 border-emerald-500' },
-    gepland: { rust: 'bg-blue-950 text-blue-300 border-blue-800/70', actief: 'bg-blue-800 text-blue-50 border-blue-500' },
-    gesloten: { rust: 'bg-zinc-800 text-zinc-400 border-zinc-700', actief: 'bg-zinc-600 text-zinc-50 border-zinc-400' },
+    open: { rust: 'bg-ocean-accent text-ocean-bg border-ocean-accent', actief: 'bg-ocean-accent text-ocean-bg border-ocean-tekst' },
+    gepland: { rust: 'bg-ocean-bg text-ocean-accent border-ocean-accent', actief: 'bg-ocean-bg text-ocean-tekst border-ocean-tekst' },
+    gesloten: { rust: 'bg-ocean-lijn text-ocean-tekst border-ocean-lijn', actief: 'bg-ocean-lijn text-ocean-tekst border-ocean-tekst' },
 };
 
 const WEEKDAGEN = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
@@ -108,7 +108,7 @@ export interface EvenementenKalenderProps {
 }
 
 /**
- * A month calendar of evenementen, each a bar over its days in its status colour. A search jumps to the month of a
+ * A month calendar of evenementen (Ocean teal), each a bar over its days in its status colour. A search jumps to the month of a
  * match and highlights it, or says it found nothing. Hovering any part of an evenement lights up all of its parts.
  */
 export function EvenementenKalender({ evenementen, statussen, zoekOpdracht, zoekTekst, onNieuwOpDag }: EvenementenKalenderProps) {
@@ -182,7 +182,7 @@ export function EvenementenKalender({ evenementen, statussen, zoekOpdracht, zoek
 
     const weken = wekenVan(maand);
     const maandNaam = new Intl.DateTimeFormat('nl-NL', { month: 'long', year: 'numeric' }).format(maand);
-    const knop = 'inline-flex items-center justify-center px-2.5 py-1.5 rounded-xl border border-zinc-700 text-xs font-semibold text-zinc-200 hover:bg-zinc-800 transition-colors';
+    const knop = 'inline-flex items-center justify-center px-2.5 py-1.5 rounded-xl border border-ocean-rand text-xs font-semibold text-ocean-tekst hover:bg-ocean-vlak transition-colors';
 
     // Typing or another filter: the old message no longer applies.
     useEffect(() => {
@@ -209,7 +209,7 @@ export function EvenementenKalender({ evenementen, statussen, zoekOpdracht, zoek
                         <polyline points="15 18 9 12 15 6" />
                     </svg>
                 </button>
-                <span className="min-w-[140px] text-center text-base font-bold text-white first-letter:uppercase" aria-live="polite">
+                <span className="min-w-[140px] text-center text-base font-bold text-ocean-tekst first-letter:uppercase" aria-live="polite">
                     {maandNaam}
                 </span>
                 <button type="button" onClick={() => verschuif(1)} className={knop} aria-label="Volgende maand">
@@ -220,7 +220,7 @@ export function EvenementenKalender({ evenementen, statussen, zoekOpdracht, zoek
                 <p
                     id="zoek-melding"
                     role="status"
-                    className={`ml-auto text-sm ${melding?.soort === 'info' ? 'text-zinc-400' : 'text-rose-300'}`}
+                    className={`ml-auto text-sm ${melding?.soort === 'info' ? 'text-ocean-zacht' : 'text-rose-300'}`}
                 >
                     {melding?.tekst}
                 </p>
@@ -228,8 +228,8 @@ export function EvenementenKalender({ evenementen, statussen, zoekOpdracht, zoek
 
             {/* Too narrow to read below 640px: then the calendar scrolls sideways. */}
             <div className="overflow-x-auto">
-                <div className="min-w-[640px] rounded-2xl border border-zinc-800 bg-zinc-900 overflow-hidden">
-                    <div className="grid grid-cols-7 py-2 text-[11px] font-semibold text-zinc-500">
+                <div className="min-w-[640px] rounded-[22px] bg-ocean-vlak overflow-hidden">
+                    <div className="grid grid-cols-7 py-2 text-[13px] font-semibold text-ocean-zacht">
                         {WEEKDAGEN.map((d) => (
                             <span key={d} className="px-2.5">
                                 {d}
@@ -244,7 +244,7 @@ export function EvenementenKalender({ evenementen, statussen, zoekOpdracht, zoek
                         return (
                             <div
                                 key={week[0].toISOString()}
-                                className={`relative grid grid-cols-7 auto-rows-min gap-y-1 min-h-[96px] pb-2 border-t border-zinc-800 ${dezeWeek ? 'bg-purple-950/15' : ''}`}
+                                className={`relative grid grid-cols-7 auto-rows-min gap-y-1 min-h-[96px] pb-2 border-t border-ocean-lijn ${dezeWeek ? 'bg-ocean-bg/30' : ''}`}
                             >
                                 {/* The day columns, behind the day numbers and bars: the column lines, and clicking an empty
                                     spot makes a new evenement on that day. */}
@@ -257,16 +257,16 @@ export function EvenementenKalender({ evenementen, statussen, zoekOpdracht, zoek
                                                 onClick={() => onNieuwOpDag(d)}
                                                 aria-label={`Nieuw evenement op ${new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'long' }).format(d)}`}
                                                 title="Nieuw evenement op deze dag"
-                                                className={`group relative cursor-pointer transition-colors hover:bg-purple-950/30 focus:outline-none focus-visible:bg-purple-950/40 ${
-                                                    i > 0 ? 'border-l border-zinc-800/60' : ''
+                                                className={`group relative cursor-pointer transition-colors hover:bg-ocean-bg/50 focus:outline-none focus-visible:bg-ocean-bg/70 ${
+                                                    i > 0 ? 'border-l border-ocean-lijn/60' : ''
                                                 }`}
                                             >
-                                                <span className="absolute right-2 top-1.5 flex h-6 w-6 items-center justify-center rounded-full text-base leading-none text-purple-300 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true">
+                                                <span className="absolute right-2 top-1.5 flex h-6 w-6 items-center justify-center rounded-full text-base leading-none text-ocean-accent opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true">
                                                     +
                                                 </span>
                                             </button>
                                         ) : (
-                                            <div key={i} className={i > 0 ? 'border-l border-zinc-800/60' : ''} aria-hidden="true" />
+                                            <div key={i} className={i > 0 ? 'border-l border-ocean-lijn/60' : ''} aria-hidden="true" />
                                         ),
                                     )}
                                 </div>
@@ -279,7 +279,7 @@ export function EvenementenKalender({ evenementen, statussen, zoekOpdracht, zoek
                                         <div key={i} style={{ gridColumn: i + 1, gridRow: 1 }} className="pointer-events-none relative px-2 pt-1.5">
                                             <span
                                                 className={`inline-flex items-center justify-center h-6 min-w-6 rounded-full text-xs ${
-                                                    isVandaag ? 'bg-purple-700 px-1.5 font-bold text-white' : andereMaand ? 'text-zinc-600' : 'text-zinc-400'
+                                                    isVandaag ? 'bg-ocean-tekst px-1.5 font-bold text-ocean-bg' : andereMaand ? 'text-ocean-zacht/60' : 'text-ocean-tekst'
                                                 }`}
                                             >
                                                 {d.getDate()}
@@ -302,9 +302,9 @@ export function EvenementenKalender({ evenementen, statussen, zoekOpdracht, zoek
                                             onFocus={() => setZweef(id)}
                                             onBlur={() => setZweef((z) => (z === id ? null : z))}
                                             style={{ gridColumn: `${stuk.kolom + 1} / span ${stuk.lengte}`, gridRow: stuk.rij + 2 }}
-                                            className={`relative z-10 mx-1 truncate border px-2 py-0.5 text-[11px] font-semibold transition-colors focus:outline-none ${
+                                            className={`relative z-10 mx-1 truncate border-2 px-2 py-1 text-[13px] font-semibold transition-colors focus:outline-none ${
                                                 actief ? BALK[stuk.status].actief : BALK[stuk.status].rust
-                                            } ${gevonden?.id === id ? 'ring-2 ring-purple-400 ring-offset-2 ring-offset-zinc-900 animate-pulse' : ''} ${
+                                            } ${gevonden?.id === id ? 'ring-2 ring-ocean-tekst ring-offset-2 ring-offset-ocean-vlak animate-pulse' : ''} ${
                                                 stuk.loopt_door_links ? 'rounded-l-none border-l-0 ml-0' : 'rounded-l-md'
                                             } ${stuk.loopt_door_rechts ? 'rounded-r-none border-r-0 mr-0' : 'rounded-r-md'}`}
                                         >

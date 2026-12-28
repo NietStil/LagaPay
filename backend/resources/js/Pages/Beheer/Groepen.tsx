@@ -54,7 +54,7 @@ export default function Groepen({ groepen, filters }: Props) {
             <div className={`${kaart} overflow-hidden`}>
                 <div className="overflow-x-auto">
                     <table className="w-full">
-                        <thead className="border-b border-zinc-800">
+                        <thead className="border-b border-ocean-lijn">
                             <tr>
                                 <th className={th}>Groep</th>
                                 <th className={th}>Evenement</th>
@@ -65,7 +65,7 @@ export default function Groepen({ groepen, filters }: Props) {
                                 <th className={th}>Aangemaakt</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-zinc-800/70">
+                        <tbody className="divide-y divide-ocean-lijn/70">
                             {groepen.data.length === 0 && <LegeRij kolommen={KOLOMMEN} tekst="Geen groepen gevonden." />}
                             {groepen.data.map((g) => (
                                 <GroepRij key={g.id} groep={g} open={openId === g.id} wissel={() => setOpenId(openId === g.id ? null : g.id)} />
@@ -90,19 +90,19 @@ function GroepRij({ groep: g, open, wissel }: { groep: BeheerGroep; open: boolea
 
     return (
         <>
-            <tr onClick={wissel} className={`cursor-pointer select-none transition-colors ${open ? 'bg-zinc-900/90 border-l-4 border-l-purple-500' : 'hover:bg-zinc-800/30'}`}>
+            <tr onClick={wissel} className={`cursor-pointer select-none transition-colors ${open ? 'bg-ocean-vlak/90 border-l-4 border-l-ocean-accent' : 'hover:bg-ocean-lijn/30'}`}>
                 <td className={td}>
-                    <span className="flex items-center gap-2 font-semibold text-white">
+                    <span className="flex items-center gap-2 font-semibold text-ocean-tekst">
                         <Chevron open={open} />
                         {g.naam}
                     </span>
                 </td>
                 <td className={td}>{g.evenement?.naam ?? '—'}</td>
-                <td className={`${td} font-mono text-xs text-zinc-400`}>{g.code ?? '—'}</td>
+                <td className={`${td} font-mono text-xs text-ocean-zacht`}>{g.code ?? '—'}</td>
                 <td className={td}>{getal(g.gebruikers_count)}</td>
                 <td className={td}>{getal(g.transacties_count)}</td>
-                <td className={`${td} font-semibold text-emerald-400`}>{getal(g.munten_sum_hoeveelheid)}</td>
-                <td className={`${td} text-zinc-500`}>{datum(g.created_at)}</td>
+                <td className={`${td} font-semibold text-ocean-tekst`}>{getal(g.munten_sum_hoeveelheid)}</td>
+                <td className={`${td} text-ocean-zacht`}>{datum(g.created_at)}</td>
             </tr>
 
             {open && (
@@ -112,25 +112,25 @@ function GroepRij({ groep: g, open, wissel }: { groep: BeheerGroep; open: boolea
                     ) : (
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
                             <div>
-                                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
-                                    Leden · saldo groep <span className="text-emerald-400">{getal(details.data.saldo)} munten</span>
+                                <p className="text-[11px] font-semibold uppercase tracking-wider text-ocean-zacht mb-1">
+                                    Leden · saldo groep <span className="text-ocean-tekst">{getal(details.data.saldo)} munten</span>
                                 </p>
                                 {details.data.leden.length === 0 ? (
-                                    <p className="text-xs text-zinc-500 py-2">Deze groep heeft geen leden meer.</p>
+                                    <p className="text-xs text-ocean-zacht py-2">Deze groep heeft geen leden meer.</p>
                                 ) : (
-                                    <ul className="divide-y divide-zinc-800/70">
+                                    <ul className="divide-y divide-ocean-lijn/70">
                                         {details.data.leden.map((lid) => (
                                             <li key={lid.id} className="flex items-center justify-between gap-3 py-2">
                                                 <div className="min-w-0">
-                                                    <p className="text-sm font-semibold text-white truncate">
+                                                    <p className="text-sm font-semibold text-ocean-tekst truncate">
                                                         {lid.naam}
-                                                        {lid.geblokkeerd && <span className="ml-2 px-1.5 py-0.5 rounded bg-red-950 text-rose-300 border border-red-900 text-[10px]">Account geblokkeerd</span>}
+                                                        {lid.geblokkeerd && <span className="ml-2 px-1.5 py-0.5 rounded bg-rose-300/10 text-rose-300 border border-rose-300/50 text-[10px]">Account geblokkeerd</span>}
                                                     </p>
-                                                    <p className="text-xs text-zinc-500 truncate">{lid.email}</p>
+                                                    <p className="text-xs text-ocean-zacht truncate">{lid.email}</p>
                                                 </div>
                                                 <div className="text-right text-xs whitespace-nowrap">
-                                                    <p className="font-bold text-emerald-400">{getal(lid.aandeel)} munten</p>
-                                                    <p className="text-zinc-500">{getal(lid.munten_gekocht)} gekocht</p>
+                                                    <p className="font-bold text-ocean-tekst">{getal(lid.aandeel)} munten</p>
+                                                    <p className="text-ocean-zacht">{getal(lid.munten_gekocht)} gekocht</p>
                                                 </div>
                                                 <button type="button" className={rodeKnop} onClick={() => uitGroep(lid)}>
                                                     Uit groep

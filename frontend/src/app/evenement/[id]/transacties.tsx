@@ -83,11 +83,11 @@ function FilterChips({ value, onChange }: { value: TransactieFilter; onChange: (
             }}
             accessibilityRole="tab"
             accessibilityState={{ selected: actief }}
-            className={`rounded-xl border px-3.5 py-2 ${
-              actief ? 'border-purple-800 bg-purple-950' : 'border-zinc-800 bg-zinc-900 active:opacity-70'
+            className={`min-h-11 justify-center rounded-xl px-3 ${
+              actief ? 'bg-ocean-accent' : 'bg-ocean-vlak active:opacity-70'
             }`}
           >
-            <Text className={`text-[13px] font-semibold ${actief ? 'text-purple-200' : 'text-zinc-400'}`}>
+            <Text className={`text-[15px] font-semibold ${actief ? 'text-ocean-bg' : 'text-ocean-zacht'}`}>
               {f.label}
             </Text>
           </Pressable>

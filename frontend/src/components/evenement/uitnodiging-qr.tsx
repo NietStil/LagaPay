@@ -26,27 +26,27 @@ export function UitnodigingQr({ zichtbaar, titel, omschrijving, link, onDelen, o
         {/* Swallows presses so tapping the card doesn't close the modal. */}
         <Pressable
           onPress={() => {}}
-          className="w-full max-w-[360px] items-center gap-4 rounded-3xl border border-zinc-800 bg-zinc-900 p-5"
+          className="w-full max-w-[360px] items-center gap-4 rounded-[28px] bg-ocean-vlak p-5"
         >
           <View className="items-center">
-            <Text className="text-lg font-bold text-zinc-50">{titel}</Text>
-            <Text className="mt-1 text-center text-[13px] text-zinc-400">{omschrijving}</Text>
+            <Text className="text-2xl font-bold text-ocean-tekst">{titel}</Text>
+            <Text className="mt-1 text-center text-sm text-ocean-zacht">{omschrijving}</Text>
           </View>
 
           <View className="rounded-2xl bg-white p-2">
             <QrCode value={link} size={240} />
           </View>
 
-          <Text selectable numberOfLines={1} className="text-sm font-semibold text-purple-300">
+          <Text selectable numberOfLines={1} className="text-sm font-semibold text-ocean-accent">
             {link.replace(/^https?:\/\//, '')}
           </Text>
 
           <View className="gap-2 self-stretch">
             <Button title="Link delen" icon="share" onPress={onDelen} />
             {Platform.OS === 'web' ? (
-              <Button title="Download QR-code" variant="secondary" onPress={() => void downloadQr(link, titel)} />
+              <Button title="Download QR-code" variant="outline" onPress={() => void downloadQr(link, titel)} />
             ) : null}
-            <Button title="Sluiten" variant="outline" onPress={onSluiten} />
+            <Button title="Sluiten" variant="secondary" onPress={onSluiten} />
           </View>
         </Pressable>
       </Pressable>
@@ -63,7 +63,7 @@ async function downloadQr(link: string, titel: string) {
       errorCorrectionLevel: 'M',
       margin: 2,
       width: 1024,
-      color: { dark: kleuren.zinc950, light: '#ffffff' },
+      color: { dark: kleuren.bg, light: '#ffffff' },
     });
     a.download = `lagapay-${slug}-qr.png`;
     document.body.appendChild(a);

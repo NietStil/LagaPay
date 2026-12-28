@@ -162,14 +162,14 @@ export interface IconProps {
   name: IconName;
   /** Width and height in px. Default 20. */
   size?: number;
-  /** Stroke color (hex or any RN ColorValue). Default zinc-50. */
+  /** Stroke color (hex or any RN ColorValue). Default tekst. */
   color?: ColorValue;
   /** Override the design's stroke width for this icon. */
   strokeWidth?: number;
 }
 
 /** Stroke icon from the LagaPay designs, drawn with react-native-svg. */
-export function Icon({ name, size = 20, color = kleuren.zinc50, strokeWidth }: IconProps) {
+export function Icon({ name, size = 20, color = kleuren.tekst, strokeWidth }: IconProps) {
   const icon: IconDef = ICONS[name];
   return (
     <Svg

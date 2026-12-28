@@ -124,10 +124,10 @@ export default function AfrekenenScreen() {
 
       <View className="items-center py-2">
         <ScanRingen label="Wachten op een kaart of telefoon" />
-        <Text className="mt-6 text-center text-xl font-bold tracking-[-0.3px] text-zinc-50">
+        <Text className="mt-6 text-center text-2xl font-bold tracking-[-0.3px] text-ocean-tekst">
           Houd kaart of telefoon tegen dit toestel
         </Text>
-        <Text className="mt-1.5 text-[13px] text-zinc-400">Wachten op betaling…</Text>
+        <Text className="mt-1.5 text-[15px] text-ocean-zacht">Wachten op betaling…</Text>
         <NfcScanStatus
           status={scanner.status}
           bezig={bezig}
@@ -155,7 +155,7 @@ export default function AfrekenenScreen() {
 }
 
 /**
- * Takes the place of the rings once paid: an emerald circle (same 260px as ScanRingen) with a check that fades in,
+ * Takes the place of the rings once paid: a teal circle (same 260px as ScanRingen) with a check that fades in,
  * "Betaald" and `tekst`. Tapping it, or BETAALD_MS later, calls onKlaar (once).
  */
 function Betaald({ tekst, onKlaar }: { tekst: string; onKlaar: () => void }) {
@@ -198,15 +198,15 @@ function Betaald({ tekst, onKlaar }: { tekst: string; onKlaar: () => void }) {
             borderRadius: 110,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: kleuren.emerald400,
+            backgroundColor: kleuren.accent,
           }}
         >
-          <Icon name="check" size={120} color={kleuren.emerald950} strokeWidth={3} />
+          <Icon name="check" size={120} color={kleuren.bg} strokeWidth={3} />
         </Animated.View>
       </View>
       <Animated.View entering={FadeIn.duration(250)} style={{ alignItems: 'center' }}>
-        <Text className="mt-6 text-center text-[28px] font-extrabold tracking-[-0.5px] text-emerald-300">Betaald</Text>
-        <Text numberOfLines={2} className="mt-1.5 text-center text-[15px] text-zinc-300">
+        <Text className="mt-6 text-center text-[28px] font-bold tracking-[-0.5px] text-ocean-accent">Betaald</Text>
+        <Text numberOfLines={2} className="mt-1.5 text-center text-[15px] text-ocean-tekst">
           {tekst}
         </Text>
       </Animated.View>
@@ -217,20 +217,20 @@ function Betaald({ tekst, onKlaar }: { tekst: string; onKlaar: () => void }) {
 /** "Bestelling": the lines (aantal × naam, subtotal) and the big total. */
 function BestellingOverzicht({ regels, totaal }: { regels: Bestelregel[]; totaal: number }) {
   return (
-    <Card radius={20} className="gap-2.5 p-4">
-      <Text className="text-xs font-semibold uppercase tracking-[0.8px] text-zinc-400">Bestelling</Text>
+    <Card className="gap-2.5 p-5">
+      <Text className="text-[15px] font-semibold text-ocean-zacht">Bestelling</Text>
       {regels.map(({ product, aantal }) => (
         <View key={product.id} className="flex-row items-center gap-3">
           <AantalLabel aantal={aantal} />
-          <Text numberOfLines={1} className="min-w-0 flex-1 text-[15px] font-semibold text-zinc-50">
+          <Text numberOfLines={1} className="min-w-0 flex-1 text-[17px] font-semibold text-ocean-tekst">
             {product.naam}
           </Text>
-          <Text className="text-[15px] font-bold text-zinc-300">{product.prijs * aantal}</Text>
+          <Text className="text-[17px] font-bold text-ocean-tekst">{product.prijs * aantal}</Text>
         </View>
       ))}
-      <View className="mt-1.5 flex-row items-baseline justify-between border-t border-zinc-800 pt-3.5">
-        <Text className="text-[15px] text-zinc-400">Totaal</Text>
-        <Text className="text-[30px] font-extrabold tracking-[-0.8px] text-zinc-50">{formatMunten(totaal)}</Text>
+      <View className="mt-1.5 flex-row items-baseline justify-between border-t border-ocean-lijn pt-3.5">
+        <Text className="text-[15px] text-ocean-zacht">Totaal</Text>
+        <Text className="text-[40px] font-bold tracking-[-1px] text-ocean-tekst">{formatMunten(totaal)}</Text>
       </View>
     </Card>
   );

@@ -4,7 +4,7 @@
 // Opened while logged out, the auth guard (src/app/_layout.tsx) stores this path and returns here after login.
 
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import {
@@ -12,11 +12,9 @@ import {
   Card,
   ErrorBanner,
   ErrorState,
-  Icon,
   LoadingState,
   Screen,
   ScreenHeader,
-  kleuren,
 } from '@/components/lagapay';
 import { useAuth } from '@/context/auth-context';
 import { foutmelding, getTicketUitnodiging } from '@/lib/api/lagapay';
@@ -112,12 +110,11 @@ export default function TicketOntvangenScreen() {
     <Screen
       footer={
         beschikbaar ? (
-          <Button title="Ticket ophalen" size="lg" loading={bezig} onPress={() => void ophalen()} />
+          <Button title="Ticket ophalen" loading={bezig} onPress={() => void ophalen()} />
         ) : (
           <Button
             title={naarMijnTickets ? 'Naar mijn tickets' : 'Naar evenementen'}
             variant="secondary"
-            size="lg"
             onPress={() => router.replace(naarMijnTickets ? `/evenement/${evenement.id}/mijn-tickets` : '/')}
           />
         )
@@ -126,30 +123,25 @@ export default function TicketOntvangenScreen() {
       {kop}
       {fout ? <ErrorBanner message={fout} /> : null}
 
-      <Text className="text-[15px] leading-[22px] text-zinc-400">
+      <Text className="text-[15px] leading-[22px] text-ocean-zacht">
         {beschikbaar ? `${van ?? 'Een vriend'} geeft je een ticket.` : uitleg(voorbeeld)}
       </Text>
 
-      <Card className="gap-3 p-5">
-        <View className="flex-row items-center gap-3">
-          <Icon name="ticket" size={22} color={kleuren.purple300} />
-          <View className="min-w-0 flex-1">
-            <Text numberOfLines={1} className="text-lg font-bold text-zinc-50">
-              {ticket.naam}
-            </Text>
-            <Text numberOfLines={1} className="text-[13px] text-zinc-400">
-              {evenement.naam}
-            </Text>
-          </View>
-        </View>
+      <Card className="gap-2 p-5">
+        <Text numberOfLines={2} className="text-2xl font-bold text-ocean-tekst">
+          {evenement.naam}
+        </Text>
+        <Text numberOfLines={1} className="text-[17px] font-semibold text-ocean-tekst">
+          {ticket.naam}
+        </Text>
         {ticket.munten ? (
-          <Text className="text-[13px] text-zinc-400">Incl. {formatMunten(ticket.munten)}, die krijg je als het ticket bij de ingang is gescand.</Text>
+          <Text className="text-sm text-ocean-zacht">Incl. {formatMunten(ticket.munten)}, die krijg je als het ticket bij de ingang is gescand.</Text>
         ) : null}
-        {van ? <Text className="text-[13px] text-zinc-500">Van {van}</Text> : null}
+        {van && !beschikbaar ? <Text className="text-sm text-ocean-zacht">Van {van}</Text> : null}
       </Card>
 
       {beschikbaar ? (
-        <Text className="text-[13px] leading-5 text-zinc-500">
+        <Text className="text-sm leading-5 text-ocean-zacht">
           Na het ophalen staat het ticket bij Mijn tickets, met je eigen QR-code. Laat die scannen bij de ingang, dan doe je mee.
         </Text>
       ) : null}

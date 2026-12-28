@@ -84,14 +84,14 @@ export default function EvenementLink({ evenement, appLink, androidPackage, tick
             <div className="space-y-8">
                 <EvenementKop evenement={evenement} />
 
-                <div className="rounded-3xl border border-zinc-800 bg-zinc-900 p-6 space-y-5">
+                <div className="rounded-3xl border border-ocean-lijn bg-ocean-vlak p-6 space-y-5">
                     {proberen ? (
-                        <div className="flex items-center gap-3 text-sm text-zinc-300">
-                            <div className="w-4 h-4 border-2 border-purple-400 border-t-transparent rounded-full animate-spin" />
+                        <div className="flex items-center gap-3 text-sm text-ocean-tekst">
+                            <div className="w-4 h-4 border-2 border-ocean-accent border-t-transparent rounded-full animate-spin" />
                             De LagaPay-app openen…
                         </div>
                     ) : (
-                        <p className="text-sm leading-relaxed text-zinc-400">
+                        <p className="text-sm leading-relaxed text-ocean-zacht">
                             {teKoop
                                 ? 'Heb je de LagaPay-app? Open het evenement daar. Geen app? Koop je tickets hier online, je hebt alleen een account nodig.'
                                 : !evenement.open
@@ -104,7 +104,7 @@ export default function EvenementLink({ evenement, appLink, androidPackage, tick
                         {teKoop && (
                             <a
                                 href={ticketsUrl}
-                                className="flex-1 py-3.5 px-4 bg-purple-700 hover:bg-purple-800 text-white text-center font-semibold rounded-xl transition-colors"
+                                className="flex-1 py-3.5 px-4 bg-ocean-accent hover:bg-ocean-accent/85 text-ocean-bg text-center font-semibold rounded-xl transition-colors"
                             >
                                 Koop tickets online
                             </a>
@@ -112,7 +112,7 @@ export default function EvenementLink({ evenement, appLink, androidPackage, tick
                         {soort !== 'anders' && (
                             <a
                                 href={openAppHref}
-                                className="flex-1 py-3.5 px-4 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/60 text-zinc-100 text-center font-semibold rounded-xl transition-colors"
+                                className="flex-1 py-3.5 px-4 bg-ocean-lijn hover:bg-ocean-lijn border border-ocean-lijn/60 text-ocean-tekst text-center font-semibold rounded-xl transition-colors"
                             >
                                 Open in de app
                             </a>

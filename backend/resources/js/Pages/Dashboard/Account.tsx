@@ -19,14 +19,14 @@ interface Props {
 function Veld({ label, fout, children }: { label: string; fout?: string; children: React.ReactNode }) {
     return (
         <label className="block space-y-1.5">
-            <span className="text-xs font-semibold text-zinc-400">{label}</span>
+            <span className="text-xs font-semibold text-ocean-zacht">{label}</span>
             {children}
-            {fout && <span className="block text-xs text-rose-400">{fout}</span>}
+            {fout && <span className="block text-xs text-rose-300">{fout}</span>}
         </label>
     );
 }
 
-const knop = 'px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-sm font-semibold text-white disabled:opacity-50';
+const knop = 'px-4 py-2 rounded-xl bg-ocean-accent hover:bg-ocean-accent/85 text-sm font-semibold text-ocean-bg disabled:opacity-50';
 
 /** Account (/dashboard/account): an organisator's status, abonnement (placeholder until Mollie), gegevens and wachtwoord. */
 export default function Account({ gegevens, heeftWachtwoord }: Props) {
@@ -54,55 +54,55 @@ export default function Account({ gegevens, heeftWachtwoord }: Props) {
     return (
         <DashboardLayout>
             <div className="w-full lg:px-[10%] space-y-6">
-                <div className="pb-4 border-b border-zinc-800/80">
-                    <h2 className="text-xl font-bold text-white tracking-tight">Account</h2>
+                <div className="pb-4 border-b border-ocean-lijn/80">
+                    <h2 className="text-xl font-bold text-ocean-tekst tracking-tight">Account</h2>
                 </div>
 
-                {status && <div className="rounded-xl border border-purple-800/60 bg-purple-950/40 px-4 py-3 text-sm text-purple-100">{status}</div>}
+                {status && <div className="rounded-xl border border-ocean-accent/60 bg-ocean-accent/15 px-4 py-3 text-sm text-ocean-tekst">{status}</div>}
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
                     <section className={`${kaart} p-5 space-y-3 lg:col-start-1 lg:row-start-1`}>
-                        <h3 className="text-sm font-bold text-white">Organisator-account</h3>
-                        <dl className="divide-y divide-zinc-800/70 text-sm">
+                        <h3 className="text-sm font-bold text-ocean-tekst">Organisator-account</h3>
+                        <dl className="divide-y divide-ocean-lijn/70 text-sm">
                             <div className="flex justify-between gap-3 py-2.5">
-                                <dt className="text-zinc-400">Status</dt>
+                                <dt className="text-ocean-zacht">Status</dt>
                                 <dd>
-                                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-emerald-950 text-emerald-300 border-emerald-800">Organisator actief</span>
+                                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-ocean-accent/15 text-ocean-accent border-ocean-accent">Organisator actief</span>
                                 </dd>
                             </div>
                             <div className="flex justify-between gap-3 py-2.5">
-                                <dt className="text-zinc-400">Lid sinds</dt>
+                                <dt className="text-ocean-zacht">Lid sinds</dt>
                                 {/* Accounts made before created_at was kept have no date. */}
-                                <dd className="text-zinc-300">{gegevens.created_at ? datum(gegevens.created_at) : <span className="text-zinc-500">Onbekend</span>}</dd>
+                                <dd className="text-ocean-tekst">{gegevens.created_at ? datum(gegevens.created_at) : <span className="text-ocean-zacht">Onbekend</span>}</dd>
                             </div>
                         </dl>
                     </section>
 
                     <section id="abonnement" className={`${kaart} p-5 space-y-3 lg:col-start-1 lg:row-start-2`}>
                         <div className="flex items-center justify-between gap-3">
-                            <h3 className="text-sm font-bold text-white">Mijn abonnement</h3>
-                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-blue-950 text-blue-300 border-blue-800/50">Binnenkort</span>
+                            <h3 className="text-sm font-bold text-ocean-tekst">Mijn abonnement</h3>
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border text-ocean-zacht border-ocean-rand">Binnenkort</span>
                         </div>
-                        <dl className="divide-y divide-zinc-800/70 text-sm">
+                        <dl className="divide-y divide-ocean-lijn/70 text-sm">
                             <div className="flex justify-between gap-3 py-2.5">
-                                <dt className="text-zinc-400">Huidig abonnement</dt>
-                                <dd className="text-zinc-300 text-right">Geen, je account is door LagaPay geactiveerd</dd>
+                                <dt className="text-ocean-zacht">Huidig abonnement</dt>
+                                <dd className="text-ocean-tekst text-right">Geen, je account is door LagaPay geactiveerd</dd>
                             </div>
                             <div className="flex justify-between gap-3 py-2.5">
-                                <dt className="text-zinc-400">Volgende betaling</dt>
-                                <dd className="text-zinc-500">—</dd>
+                                <dt className="text-ocean-zacht">Volgende betaling</dt>
+                                <dd className="text-ocean-zacht">—</dd>
                             </div>
                             <div className="flex justify-between gap-3 py-2.5">
-                                <dt className="text-zinc-400">Facturen</dt>
-                                <dd className="text-zinc-500">Nog geen facturen</dd>
+                                <dt className="text-ocean-zacht">Facturen</dt>
+                                <dd className="text-ocean-zacht">Nog geen facturen</dd>
                             </div>
                         </dl>
-                        <p className="text-xs text-zinc-500">Straks kies en betaal je hier je abonnement, en vind je je facturen terug.</p>
+                        <p className="text-xs text-ocean-zacht">Straks kies en betaal je hier je abonnement, en vind je je facturen terug.</p>
                     </section>
 
                     <section className={`${kaart} p-5 lg:col-start-2 lg:row-start-1`}>
                         <form onSubmit={slaProfielOp} className="space-y-4">
-                            <h3 className="text-sm font-bold text-white">Gegevens</h3>
+                            <h3 className="text-sm font-bold text-ocean-tekst">Gegevens</h3>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <Veld label="Voornaam" fout={profiel.errors.voornaam}>
                                     <input value={profiel.data.voornaam} onChange={(e) => profiel.setData('voornaam', e.target.value)} className={invoer} required />
@@ -125,7 +125,7 @@ export default function Account({ gegevens, heeftWachtwoord }: Props) {
 
                     <section className={`${kaart} p-5 lg:col-start-2 lg:row-start-2`}>
                         <form onSubmit={wijzigWachtwoord} className="space-y-4">
-                            <h3 className="text-sm font-bold text-white">{heeftWachtwoord ? 'Wachtwoord wijzigen' : 'Wachtwoord instellen'}</h3>
+                            <h3 className="text-sm font-bold text-ocean-tekst">{heeftWachtwoord ? 'Wachtwoord wijzigen' : 'Wachtwoord instellen'}</h3>
                             {heeftWachtwoord && (
                                 <Veld label="Huidig wachtwoord" fout={wachtwoord.errors.huidig_wachtwoord}>
                                     <input

@@ -4,19 +4,19 @@ export type PillTone = 'success' | 'neutral' | 'accent';
 export type PillSize = 'sm' | 'md';
 
 const TONE: Record<PillTone, { box: string; text: string }> = {
-  // emerald-950 / emerald-800 / emerald-300 (Open, Geldig, Actief)
-  success: { box: 'bg-emerald-950 border-emerald-800', text: 'text-emerald-300' },
-  // zinc-800 / zinc-700 / zinc-300 (Gesloten, Verlopen, "Incl. 20 munten")
-  neutral: { box: 'bg-zinc-800 border-zinc-700', text: 'text-zinc-300' },
-  // purple-950 / purple-800 / purple-200 ("Voor: Persoonlijk", selected "Incl. 10 munten")
-  accent: { box: 'bg-purple-950 border-purple-800', text: 'text-purple-200' },
+  // accent/15 / accent / accent (Open, Geldig, Actief)
+  success: { box: 'bg-ocean-accent/15 border-ocean-accent', text: 'text-ocean-accent' },
+  // lijn / lijn / tekst (Gesloten, Verlopen, "Incl. 20 munten")
+  neutral: { box: 'bg-ocean-lijn border-ocean-lijn', text: 'text-ocean-tekst' },
+  // accent/15 / accent / accent ("Voor: Persoonlijk", selected "Incl. 10 munten")
+  accent: { box: 'bg-ocean-accent/15 border-ocean-accent', text: 'text-ocean-accent' },
 };
 
 const SIZE: Record<PillSize, { box: string; text: string }> = {
   // padding 3px 10px, 12px semibold (status pills)
   sm: { box: 'px-2.5 py-[3px]', text: 'text-xs' },
   // padding 6px 12px, 13px semibold ("Voor: Groep · Team Rood")
-  md: { box: 'px-3 py-1.5', text: 'text-[13px]' },
+  md: { box: 'px-3 py-1.5', text: 'text-sm' },
 };
 
 export interface PillProps {

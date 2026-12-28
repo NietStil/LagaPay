@@ -4,10 +4,13 @@ namespace App\Services\Mobiel;
 
 use App\Models\Evenement;
 use App\Models\Gebruiker;
+use App\Models\Groep;
 use App\Models\Munt;
 use App\Models\MuntOverdracht;
 use App\Models\Transactie;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class EvenementOverzichtService {
     public const FILTERS = ['alles', 'opwaarderingen', 'uitgaven'];
@@ -18,19 +21,47 @@ class EvenementOverzichtService {
         protected KaartService $kaarten,
     ) {}
 
-    /** My non-blocked evenementen with my persoonlijk saldo. Open first, then start_datum descending. */
+    /**
+     * My non-blocked evenementen (with tickets: only once scanned) with my persoonlijk saldo, my groep and its saldo,
+     * and which of the two I pay from (betaalbron, like in overzicht). Open first, then start_datum descending.
+     */
     public function evenementen(Gebruiker $gebruiker): array {
-        return $gebruiker->evenementen()
+        $evenementen = $this->toegang->zonderOngescand($gebruiker->evenementen(), $gebruiker->id)
             ->wherePivot('geblokkeerd', false)
             ->withSum(['munten as saldo' => fn (Builder $query) => $this->persoonlijkeMunten($query, $gebruiker->id)], 'hoeveelheid')
             ->orderByDesc('evenementen.open')
             ->orderByDesc('evenementen.start_datum')
             ->orderByDesc('evenementen.id')
-            ->get()
-            ->map(fn (Evenement $evenement) => $this->weergave->evenementBasis($evenement) + [
-                'saldo' => (int) $evenement->saldo,
-            ])
+            ->get();
+
+        $groepen = $this->mijnGroepen($gebruiker->id, $evenementen->modelKeys());
+        $betaalbronnen = DB::table('gebruiker_evenement')
+            ->where('gebruiker_id', $gebruiker->id)
+            ->whereIn('evenement_id', $evenementen->modelKeys())
+            ->pluck('betaalbron', 'evenement_id');
+
+        return $evenementen
+            ->map(function (Evenement $evenement) use ($groepen, $betaalbronnen) {
+                $groep = $groepen->get($evenement->id);
+
+                return $this->weergave->evenementBasis($evenement) + [
+                    'saldo'      => (int) $evenement->saldo,
+                    'groep'      => $groep ? $this->weergave->groepKort($groep) + ['saldo' => (int) $groep->saldo] : null,
+                    // A betaalbron of a groep I'm no longer in isn't followed (ToegangService::betaalGroep).
+                    'betaalbron' => $groep && (int) $betaalbronnen->get($evenement->id) === $groep->id ? $groep->id : null,
+                ];
+            })
             ->all();
+    }
+
+    /** ToegangService::mijnGroep for several evenementen at once, each with its saldo; keyed by evenement id. */
+    protected function mijnGroepen(int $gebruikerId, array $evenementIds): Collection {
+        return Groep::whereIn('evenement_id', $evenementIds)
+            ->whereIn('id', DB::table('gebruiker_groep')->select('groep_id')->where('gebruiker_id', $gebruikerId))
+            ->withSum('munten as saldo', 'hoeveelheid')
+            ->orderByDesc('id')
+            ->get()
+            ->keyBy('evenement_id'); // descending, so the lowest id is kept
     }
 
     public function overzicht(Gebruiker $gebruiker, Evenement $evenement): array {

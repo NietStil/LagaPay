@@ -15,16 +15,16 @@ import { laadActieveTerminal, useActieveTerminal, zetActieveTerminal } from '@/l
 
 SplashScreen.preventAutoHideAsync();
 
-// The app is dark-only (design: zinc-950 background, purple accent).
+// The app is dark-only (Ocean teal: dark blue background, teal accent).
 const theme = {
   ...DarkTheme,
   colors: {
     ...DarkTheme.colors,
-    primary: kleuren.purple300,
-    background: kleuren.zinc950,
-    card: kleuren.zinc950,
-    text: kleuren.zinc50,
-    border: kleuren.zinc800,
+    primary: kleuren.accent,
+    background: kleuren.bg,
+    card: kleuren.bg,
+    text: kleuren.tekst,
+    border: kleuren.lijn,
   },
 };
 
@@ -86,7 +86,7 @@ function RootLayoutNav() {
     return (
       <View style={styles.loadingContainer}>
         <StatusBar style="light" />
-        <ActivityIndicator size="large" color={kleuren.purple300} />
+        <ActivityIndicator size="large" color={kleuren.accent} />
       </View>
     );
   }
@@ -94,11 +94,14 @@ function RootLayoutNav() {
   // The bottom safe area keeps the app (tab bar, footers) above the Android navigation bar and
   // the iOS home indicator, so screens only handle the top inset themselves.
   return (
-    <SafeAreaView edges={['bottom']} style={styles.root}>
+    <SafeAreaView
+      edges={['bottom']}
+      style={styles.root}
+    >
       <ThemeProvider value={theme}>
         <StatusBar style="light" />
         <AnimatedSplashOverlay />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: kleuren.zinc950 } }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: kleuren.bg } }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="login" options={{ animation: 'fade' }} />
           <Stack.Screen name="register" options={{ animation: 'fade' }} />
@@ -134,11 +137,11 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: kleuren.zinc950,
+    backgroundColor: kleuren.bg,
   },
   loadingContainer: {
     flex: 1,
-    backgroundColor: kleuren.zinc950,
+    backgroundColor: kleuren.bg,
     justifyContent: 'center',
     alignItems: 'center',
   },

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Platform, Pressable, Share, Text, View } from 'react-native';
 
 import { UitnodigingQr } from '@/components/evenement/uitnodiging-qr';
-import { Button, Icon, IconBox, kleuren } from '@/components/lagapay';
+import { Button, Icon, kleuren } from '@/components/lagapay';
 import { meld } from '@/lib/melding';
 
 export interface UitnodigingslinkProps {
@@ -23,11 +23,10 @@ export function Uitnodigingslink({ link, titel, omschrijving, label = 'Uitnodigi
   const [qrZichtbaar, setQrZichtbaar] = useState(false);
 
   return (
-    <View className="flex-row items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 px-3.5 py-3">
-      <IconBox icon="link" />
+    <View className="flex-row items-center min-h-[68px] gap-2 rounded-[18px] bg-ocean-vlak px-4 py-2.5">
       <View className="min-w-0 flex-1">
-        <Text className="text-[11px] font-semibold uppercase tracking-[0.8px] text-zinc-400">{label}</Text>
-        <Text selectable numberOfLines={1} className="mt-0.5 text-sm font-semibold text-purple-300">
+        <Text numberOfLines={1} className="text-[17px] font-semibold text-ocean-tekst">{label}</Text>
+        <Text selectable numberOfLines={1} className="text-sm text-ocean-zacht">
           {link.replace(/^https?:\/\//, '')}
         </Text>
       </View>
@@ -35,12 +34,11 @@ export function Uitnodigingslink({ link, titel, omschrijving, label = 'Uitnodigi
         onPress={() => setQrZichtbaar(true)}
         accessibilityRole="button"
         accessibilityLabel="Toon QR-code"
-        hitSlop={6}
-        className="h-9 w-9 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 active:opacity-80"
+        className="h-11 w-11 items-center justify-center rounded-xl active:opacity-80"
       >
-        <Icon name="qr" size={18} color={kleuren.purple300} />
+        <Icon name="qr" size={24} color={kleuren.accent} />
       </Pressable>
-      <Button title="Delen" size="sm" onPress={() => void deelLink(link)} />
+      <Button title="Delen" size="sm" variant="outline" onPress={() => void deelLink(link)} />
       <UitnodigingQr
         zichtbaar={qrZichtbaar}
         titel={titel}

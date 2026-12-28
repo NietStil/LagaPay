@@ -61,7 +61,7 @@ export default function Gebruikers({ gebruikers, filters }: Props) {
     const filter = (sleutel: 'rol' | 'status', waarde: string) =>
         router.get('/beheer/gebruikers', { ...filters, [sleutel]: waarde || undefined, zoek: filters.zoek || undefined }, { preserveState: true, replace: true });
 
-    const keuze = 'bg-zinc-950 border border-zinc-800 rounded-xl text-sm text-zinc-200 px-3 py-2 focus:outline-none focus:border-purple-500';
+    const keuze = 'bg-ocean-bg border border-ocean-rand rounded-xl text-sm text-ocean-tekst px-3 py-2 focus:outline-none focus:border-ocean-accent';
 
     return (
         <BeheerLayout titel="Gebruikers">
@@ -86,7 +86,7 @@ export default function Gebruikers({ gebruikers, filters }: Props) {
             <div className={`${kaart} overflow-hidden`}>
                 <div className="overflow-x-auto">
                     <table className="w-full">
-                        <thead className="border-b border-zinc-800">
+                        <thead className="border-b border-ocean-lijn">
                             <tr>
                                 <th className={th}>Naam</th>
                                 <th className={th}>E-mail</th>
@@ -98,7 +98,7 @@ export default function Gebruikers({ gebruikers, filters }: Props) {
                                 <th className={`${th} text-right`}>Account</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-zinc-800/70">
+                        <tbody className="divide-y divide-ocean-lijn/70">
                             {gebruikers.data.length === 0 && <LegeRij kolommen={KOLOMMEN} tekst="Geen gebruikers gevonden." />}
                             {gebruikers.data.map((g) => (
                                 <GebruikerRij key={g.id} gebruiker={g} open={openId === g.id} wissel={() => setOpenId(openId === g.id ? null : g.id)} />
@@ -132,22 +132,22 @@ function GebruikerRij({ gebruiker: g, open, wissel }: { gebruiker: BeheerGebruik
 
     return (
         <>
-            <tr onClick={wissel} className={`cursor-pointer select-none transition-colors ${open ? 'bg-zinc-900/90 border-l-4 border-l-purple-500' : verwijderd ? 'bg-red-950/10' : 'hover:bg-zinc-800/30'}`}>
+            <tr onClick={wissel} className={`cursor-pointer select-none transition-colors ${open ? 'bg-ocean-vlak/90 border-l-4 border-l-ocean-accent' : verwijderd ? 'bg-rose-300/10' : 'hover:bg-ocean-lijn/30'}`}>
                 <td className={td}>
                     <span className="flex items-center gap-2">
                         <Chevron open={open} />
-                        <span className={verwijderd ? 'text-zinc-500 line-through' : 'font-semibold text-white'}>{volledigeNaam(g)}</span>
-                        {geblokkeerd && <span className="px-2 py-0.5 rounded bg-red-950 text-rose-300 border border-red-900 text-[10px] font-semibold">Account geblokkeerd</span>}
+                        <span className={verwijderd ? 'text-ocean-zacht line-through' : 'font-semibold text-ocean-tekst'}>{volledigeNaam(g)}</span>
+                        {geblokkeerd && <span className="px-2 py-0.5 rounded bg-rose-300/10 text-rose-300 border border-rose-300/50 text-[10px] font-semibold">Account geblokkeerd</span>}
                     </span>
                 </td>
-                <td className={`${td} ${verwijderd ? 'text-zinc-600' : ''}`}>{verwijderd ? '—' : g.email}</td>
+                <td className={`${td} ${verwijderd ? 'text-ocean-zacht' : ''}`}>{verwijderd ? '—' : g.email}</td>
                 <td className={td} onClick={(e) => e.stopPropagation()}>
                     {verwijderd ? <VerwijderdBadge op={g.verwijderd_op!} /> : <RolKiezer gebruiker={g} />}
                 </td>
                 <td className={td}>{getal(g.evenementen_count)}</td>
                 <td className={td}>{getal(g.groepen_count)}</td>
                 <td className={td}>{getal(g.transacties_count)}</td>
-                <td className={`${td} text-zinc-500`}>{datum(g.created_at)}</td>
+                <td className={`${td} text-ocean-zacht`}>{datum(g.created_at)}</td>
                 <td className={`${td} text-right`} onClick={(e) => e.stopPropagation()}>
                     {verwijderd || g.rol === 'admin' ? null : geblokkeerd ? (
                         <button type="button" className={groeneKnop} onClick={() => actie('post', `/beheer/gebruikers/${g.id}/deblokkeren`)}>
@@ -166,7 +166,7 @@ function GebruikerRij({ gebruiker: g, open, wissel }: { gebruiker: BeheerGebruik
                     {!details.data ? (
                         <Laden fout={details.fout} />
                     ) : details.data.evenementen.length === 0 ? (
-                        <p className="py-4 text-sm text-zinc-500">Doet (nog) niet mee aan een evenement.</p>
+                        <p className="py-4 text-sm text-ocean-zacht">Doet (nog) niet mee aan een evenement.</p>
                     ) : (
                         // One collapsible block per evenement; only the first (most recent) starts open.
                         <div className="space-y-2">
@@ -211,14 +211,14 @@ function EvenementBlok({
     };
 
     return (
-        <section className="rounded-xl border border-zinc-800 bg-zinc-950/40">
+        <section className="rounded-xl border border-ocean-lijn bg-ocean-bg/40">
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                 <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex items-center gap-2 text-left min-w-0">
                     <Chevron open={open} />
-                    <h4 className="text-sm font-bold text-white truncate">{e.naam}</h4>
+                    <h4 className="text-sm font-bold text-ocean-tekst truncate">{e.naam}</h4>
                     <StatusBadge status={evenementStatus(e)} />
-                    {e.geblokkeerd && <span className="px-2 py-0.5 rounded bg-red-950 text-rose-300 border border-red-900 text-[10px] font-semibold">Geblokkeerd voor dit evenement</span>}
-                    {!open && <span className="text-xs text-zinc-500">· {getal(e.transacties.totaal)} transacties</span>}
+                    {e.geblokkeerd && <span className="px-2 py-0.5 rounded bg-rose-300/10 text-rose-300 border border-rose-300/50 text-[10px] font-semibold">Geblokkeerd voor dit evenement</span>}
+                    {!open && <span className="text-xs text-ocean-zacht">· {getal(e.transacties.totaal)} transacties</span>}
                 </button>
                 <div className="flex gap-2">
                     {e.groep && (
@@ -241,23 +241,23 @@ function EvenementBlok({
             </div>
 
             {open && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 px-4 pb-4 pt-3 border-t border-zinc-800/80 items-start">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 px-4 pb-4 pt-3 border-t border-ocean-lijn/80 items-start">
                     <div className="grid grid-cols-1 gap-3">
-                        <Vak label="Groep">{e.groep?.naam ?? <span className="text-zinc-500">Geen groep</span>}</Vak>
+                        <Vak label="Groep">{e.groep?.naam ?? <span className="text-ocean-zacht">Geen groep</span>}</Vak>
                         <Vak label="Tickets">
                             {e.tickets.length === 0 ? (
-                                <span className="text-zinc-500">Geen tickets</span>
+                                <span className="text-ocean-zacht">Geen tickets</span>
                             ) : (
                                 e.tickets.map((t) => (
                                     <div key={t.naam}>
-                                        {t.aantal}× {t.naam} <span className="text-zinc-500">({t.gebruikt} gebruikt)</span>
+                                        {t.aantal}× {t.naam} <span className="text-ocean-zacht">({t.gebruikt} gebruikt)</span>
                                     </div>
                                 ))
                             )}
                         </Vak>
                         <Vak label="Munten">
-                            <div className="font-bold text-emerald-400">{getal(e.munten.persoonlijk)} persoonlijk</div>
-                            {e.munten.groep !== null && <div className="text-zinc-400">{getal(e.munten.groep)} aandeel in groep</div>}
+                            <div className="font-bold text-ocean-tekst">{getal(e.munten.persoonlijk)} persoonlijk</div>
+                            {e.munten.groep !== null && <div className="text-ocean-zacht">{getal(e.munten.groep)} aandeel in groep</div>}
                         </Vak>
                     </div>
 
@@ -274,8 +274,8 @@ function EvenementBlok({
 
 function Vak({ label, children }: { label: string; children: React.ReactNode }) {
     return (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3 text-sm text-zinc-200">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">{label}</p>
+        <div className="rounded-xl border border-ocean-lijn bg-ocean-bg p-3 text-sm text-ocean-tekst">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-ocean-zacht mb-1">{label}</p>
             {children}
         </div>
     );

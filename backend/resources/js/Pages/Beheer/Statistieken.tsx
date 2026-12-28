@@ -32,9 +32,9 @@ interface Props {
 function Tegel({ label, waarde, onder }: { label: string; waarde: string; onder: string }) {
     return (
         <div className={`${kaart} p-5`}>
-            <p className="text-xs font-semibold text-zinc-400">{label}</p>
-            <p className="text-2xl font-bold text-white mt-1">{waarde}</p>
-            <p className="text-xs text-zinc-500 mt-1">{onder}</p>
+            <p className="text-xs font-semibold text-ocean-zacht">{label}</p>
+            <p className="text-2xl font-bold text-ocean-tekst mt-1">{waarde}</p>
+            <p className="text-xs text-ocean-zacht mt-1">{onder}</p>
         </div>
     );
 }
@@ -59,10 +59,10 @@ export default function Statistieken({ totalen, recent, perEvenement }: Props) {
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 <div className={`${kaart} overflow-hidden lg:col-span-2`}>
-                    <h3 className="px-5 pt-4 pb-2 text-sm font-bold text-white">Per evenement</h3>
+                    <h3 className="px-5 pt-4 pb-2 text-sm font-bold text-ocean-tekst">Per evenement</h3>
                     <div className="overflow-x-auto">
                         <table className="w-full">
-                            <thead className="border-b border-zinc-800">
+                            <thead className="border-b border-ocean-lijn">
                                 <tr>
                                     <th className={th}>Evenement</th>
                                     <th className={th}>Deelnemers</th>
@@ -70,15 +70,15 @@ export default function Statistieken({ totalen, recent, perEvenement }: Props) {
                                     <th className={th}>Opgewaardeerd</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-zinc-800/70">
+                            <tbody className="divide-y divide-ocean-lijn/70">
                                 {perEvenement.length === 0 && <LegeRij kolommen={4} tekst="Er zijn nog geen evenementen." />}
                                 {perEvenement.map((e) => (
-                                    <tr key={e.id} className="hover:bg-zinc-800/30">
+                                    <tr key={e.id} className="hover:bg-ocean-lijn/30">
                                         <td className={td}>
-                                            <span className="font-semibold text-white">{e.naam}</span>
+                                            <span className="font-semibold text-ocean-tekst">{e.naam}</span>
                                             <div className="flex items-center gap-2 mt-0.5">
                                                 <StatusBadge status={evenementStatus(e)} />
-                                                <span className="text-xs text-zinc-500">{e.organisator ? volledigeNaam(e.organisator) : '—'}</span>
+                                                <span className="text-xs text-ocean-zacht">{e.organisator ? volledigeNaam(e.organisator) : '—'}</span>
                                             </div>
                                         </td>
                                         <td className={td}>{getal(e.deelnemers_count)}</td>
@@ -92,21 +92,21 @@ export default function Statistieken({ totalen, recent, perEvenement }: Props) {
                 </div>
 
                 <div className={`${kaart} p-5 h-fit`}>
-                    <h3 className="text-sm font-bold text-white mb-3">Recent</h3>
-                    <dl className="divide-y divide-zinc-800/70 text-sm">
+                    <h3 className="text-sm font-bold text-ocean-tekst mb-3">Recent</h3>
+                    <dl className="divide-y divide-ocean-lijn/70 text-sm">
                         {[
                             ['Nieuwe gebruikers', getal(recent.gebruikers_7), getal(recent.gebruikers_30)],
                             ['Transacties', getal(recent.transacties_7), getal(recent.transacties_30)],
                             ['Opgewaardeerd', euro(recent.opgewaardeerd_7), euro(recent.opgewaardeerd_30)],
                         ].map(([label, zeven, dertig]) => (
                             <div key={label} className="py-2.5">
-                                <dt className="text-zinc-400">{label}</dt>
-                                <dd className="flex justify-between mt-0.5 text-zinc-100">
+                                <dt className="text-ocean-zacht">{label}</dt>
+                                <dd className="flex justify-between mt-0.5 text-ocean-tekst">
                                     <span>
-                                        {zeven} <span className="text-zinc-500 text-xs">7 dagen</span>
+                                        {zeven} <span className="text-ocean-zacht text-xs">7 dagen</span>
                                     </span>
                                     <span>
-                                        {dertig} <span className="text-zinc-500 text-xs">30 dagen</span>
+                                        {dertig} <span className="text-ocean-zacht text-xs">30 dagen</span>
                                     </span>
                                 </dd>
                             </div>

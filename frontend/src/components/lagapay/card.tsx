@@ -8,34 +8,22 @@ import { kleuren } from './kleuren';
 // Card
 
 export type CardVariant = 'default' | 'muted' | 'raised' | 'dashed';
-export type CardRadius = 12 | 14 | 16 | 18 | 20 | 24;
 
 const CARD_VARIANT: Record<CardVariant, string> = {
-  // zinc-900 / zinc-800 border (most cards)
-  default: 'bg-zinc-900 border border-zinc-800',
-  // #111113 / zinc-800 border (closed evenement on the Evenementen tab)
-  muted: 'bg-[#111113] border border-zinc-800',
-  // zinc-800 / zinc-700 border (Bankkaart)
-  raised: 'bg-zinc-800 border border-zinc-700',
-  // #131316 / 1.5px dashed zinc-700 (empty kaart slot)
-  dashed: 'bg-[#131316] border-[1.5px] border-dashed border-zinc-700',
-};
-
-const CARD_RADIUS: Record<CardRadius, string> = {
-  12: 'rounded-xl',
-  14: 'rounded-[14px]',
-  16: 'rounded-2xl',
-  18: 'rounded-[18px]',
-  20: 'rounded-[20px]',
-  24: 'rounded-3xl',
+  // most cards
+  default: 'bg-ocean-vlak',
+  // bg / lijn border (closed evenement on the Evenementen tab)
+  muted: 'bg-ocean-bg border border-ocean-lijn',
+  // lijn / rand border (Bankkaart)
+  raised: 'bg-ocean-lijn border border-ocean-rand',
+  // bg / 1.5px dashed rand (empty kaart slot)
+  dashed: 'bg-ocean-bg border-[1.5px] border-dashed border-ocean-rand',
 };
 
 export interface CardProps {
   children: ReactNode;
   /** Default 'default'. */
   variant?: CardVariant;
-  /** Corner radius in px. Design: 16 (evenement cards, rows, notes), 18 (tiles), 20 (lists, tickets), 24 (hero). Default 20. */
-  radius?: CardRadius;
   /** Makes the card pressable (pressed = 80% opacity). */
   onPress?: () => void;
   accessibilityLabel?: string;
@@ -43,16 +31,15 @@ export interface CardProps {
   className?: string;
 }
 
-/** Bordered surface. Put divided rows (`ListRow variant="inset"`) inside with `className="overflow-hidden"`. */
+/** Surface with 18px corners. Put divided rows (`ListRow variant="inset"`) inside with `className="overflow-hidden"`. */
 export function Card({
   children,
   variant = 'default',
-  radius = 20,
   onPress,
   accessibilityLabel,
   className = '',
 }: CardProps) {
-  const klassen = `${CARD_VARIANT[variant]} ${CARD_RADIUS[radius]} ${className}`;
+  const klassen = `${CARD_VARIANT[variant]} rounded-[18px] ${className}`;
   if (onPress) {
     return (
       <Pressable
@@ -74,14 +61,14 @@ export function Card({
 export type IconBoxVariant = 'dark' | 'raised' | 'accent' | 'muted';
 
 const ICONBOX_VARIANT: Record<IconBoxVariant, { box: string; color: string }> = {
-  // zinc-950 bg, purple-300 icon (inside zinc-900 cards: tiles, Groepskaart row)
-  dark: { box: 'bg-zinc-950 border border-zinc-800', color: kleuren.purple300 },
-  // zinc-900 bg, purple-300 icon (on the page background: "Evenement toevoegen")
-  raised: { box: 'bg-zinc-900 border border-zinc-800', color: kleuren.purple300 },
-  // purple-950 bg, purple-800 border, purple-200 icon (kaarten: permanente kaart, gekoppelde kaart)
-  accent: { box: 'bg-purple-950 border border-purple-800', color: kleuren.purple200 },
-  // zinc-900 bg, zinc-400 icon (empty states)
-  muted: { box: 'bg-zinc-900 border border-zinc-800', color: kleuren.zinc400 },
+  // bg bg, accent icon (inside vlak cards: tiles, Groepskaart row)
+  dark: { box: 'bg-ocean-bg', color: kleuren.accent },
+  // vlak bg, accent icon (on the page background: "Evenement toevoegen")
+  raised: { box: 'bg-ocean-vlak', color: kleuren.accent },
+  // accent/15 bg, accent border, accent icon (kaarten: permanente kaart, gekoppelde kaart)
+  accent: { box: 'bg-ocean-accent/15 border border-ocean-accent', color: kleuren.accent },
+  // vlak bg, zacht icon (empty states)
+  muted: { box: 'bg-ocean-vlak', color: kleuren.zacht },
 };
 
 export interface IconBoxProps {
@@ -116,12 +103,12 @@ export function IconBox({ icon, variant = 'dark', size = 40, iconSize, color }: 
 export type ListRowVariant = 'card' | 'plain' | 'inset';
 
 const ROW_VARIANT: Record<ListRowVariant, string> = {
-  // own card: zinc-900, border, radius 16, padding 12/14 (Groepskaart row)
-  card: 'bg-zinc-900 border border-zinc-800 rounded-2xl px-3.5 py-3',
+  // own card, like DatumRij (Kaart row of an evenement)
+  card: 'min-h-[68px] bg-ocean-vlak rounded-[18px] px-4 py-2.5',
   // no background, bottom divider, padding-bottom 16 ("Evenement toevoegen" on the Evenementen tab)
-  plain: 'pb-4 border-b border-zinc-800',
+  plain: 'pb-4 border-b border-ocean-lijn',
   // row inside a <Card className="overflow-hidden">: padding 12/16, divider unless `last`
-  inset: 'px-4 py-3',
+  inset: 'min-h-[60px] px-4 py-2.5',
 };
 
 export interface ListRowProps {
@@ -161,24 +148,24 @@ export function ListRow({
   last = false,
 }: ListRowProps) {
   const toonChevron = chevron ?? (!!onPress && !right);
-  const divider = variant === 'inset' && !last ? 'border-b border-zinc-800' : '';
+  const divider = variant === 'inset' && !last ? 'border-b border-ocean-lijn' : '';
   const klassen = `flex-row items-center gap-3 ${ROW_VARIANT[variant]} ${divider}`;
 
   const inhoud = (
     <>
       {leading ?? (icon ? <IconBox icon={icon} variant={iconVariant ?? (variant === 'plain' ? 'raised' : 'dark')} /> : null)}
       <View className="min-w-0 flex-1">
-        <Text numberOfLines={1} className="text-[15px] font-semibold text-zinc-50">
+        <Text numberOfLines={1} className="text-[17px] font-semibold text-ocean-tekst">
           {title}
         </Text>
         {subtitle ? (
-          <Text numberOfLines={1} className={`mt-0.5 text-xs text-zinc-400 ${subtitleMono ? 'font-mono' : ''}`}>
+          <Text numberOfLines={1} className={`text-sm text-ocean-zacht ${subtitleMono ? 'font-mono' : ''}`}>
             {subtitle}
           </Text>
         ) : null}
       </View>
       {right ? <View className="shrink-0">{right}</View> : null}
-      {toonChevron ? <Icon name="chevron-right" size={18} color={kleuren.zinc400} /> : null}
+      {toonChevron ? <Icon name="chevron-right" size={18} color={kleuren.zacht} /> : null}
     </>
   );
 
@@ -202,7 +189,7 @@ export interface TileProps {
 }
 
 /**
- * Grid tile (Betalen / Kaarten on the evenement page): zinc-900, radius 18, padding 14, icon box + 15px label.
+ * Grid tile (Betalen / Kaarten on the evenement page): vlak, radius 18, padding 14, icon box + 15px label.
  * Takes `flex-1`; put two in `<View className="flex-row gap-3">`.
  */
 export function Tile({ icon, label, onPress }: TileProps) {
@@ -211,10 +198,10 @@ export function Tile({ icon, label, onPress }: TileProps) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      className="min-w-0 flex-1 flex-row items-center gap-3 rounded-[18px] border border-zinc-800 bg-zinc-900 p-3.5 active:opacity-80"
+      className="min-w-0 flex-1 flex-row items-center gap-3 rounded-[18px] bg-ocean-vlak p-3.5 active:opacity-80"
     >
       <IconBox icon={icon} variant="dark" />
-      <Text numberOfLines={1} className="shrink text-[15px] font-semibold text-zinc-50">
+      <Text numberOfLines={1} className="shrink text-[15px] font-semibold text-ocean-tekst">
         {label}
       </Text>
     </Pressable>
@@ -230,15 +217,15 @@ export interface InfoNoteProps {
   children: ReactNode;
 }
 
-/** Explanatory note: zinc-900 card, radius 16, purple-300 icon, 13px zinc-300 text. Strings are wrapped in Text. */
+/** Explanatory note: vlak card, accent icon, 14px tekst text. Strings are wrapped in Text. */
 export function InfoNote({ icon = 'info', children }: InfoNoteProps) {
   return (
-    <View className="flex-row gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 px-4 py-3.5">
+    <View className="flex-row gap-3 rounded-[18px] bg-ocean-vlak px-4 py-3.5">
       <View className="mt-px">
-        <Icon name={icon} size={20} color={kleuren.purple300} />
+        <Icon name={icon} size={20} color={kleuren.accent} />
       </View>
       {typeof children === 'string' ? (
-        <Text className="flex-1 text-[13px] leading-5 text-zinc-300">{children}</Text>
+        <Text className="flex-1 text-sm leading-5 text-ocean-tekst">{children}</Text>
       ) : (
         <View className="flex-1">{children}</View>
       )}

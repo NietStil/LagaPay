@@ -15,7 +15,7 @@ export interface TimelineProps {
   /** Transacties to show (newest first, as the API returns them). */
   items?: Transactie[];
   /**
-   * Alternative to `items`: day groups on one continuous line, each with an uppercase heading.
+   * Alternative to `items`: day groups on one continuous line, each with a heading.
    * Build them with `groepeerPerDag(transacties)` from '@/lib/format'.
    */
   sections?: TimelineSection[];
@@ -24,14 +24,14 @@ export interface TimelineProps {
    * Groep: `(t) => \`${formatTijd(t.datum)} · ${t.gebruiker?.voornaam ?? ''}\``; gesloten: `(t) => formatDagTijd(t.datum)`.
    */
   meta?: (t: Transactie) => string;
-  /** Shown (14px zinc-400) when there are no items. Without it an empty timeline renders nothing. */
+  /** Shown (14px zacht) when there are no items. Without it an empty timeline renders nothing. */
   emptyText?: string;
 }
 
 const standaardMeta = (t: Transactie) => formatTijd(t.datum);
 
 /**
- * Vertical activity timeline: zinc-800 line, a dot per transactie (emerald-400 ring for munten in,
+ * Vertical activity timeline: lijn line, a dot per transactie (accent ring for munten in,
  * rose-400 for munten out), label + meta on the left, signed amount ("+ 20" / "− 4") on the right.
  */
 export function Timeline({ items, sections, meta = standaardMeta, emptyText }: TimelineProps) {
@@ -39,20 +39,20 @@ export function Timeline({ items, sections, meta = standaardMeta, emptyText }: T
   const aantal = groepen.reduce((som, g) => som + g.items.length, 0);
 
   if (aantal === 0) {
-    return emptyText ? <Text className="text-sm text-zinc-400">{emptyText}</Text> : null;
+    return emptyText ? <Text className="text-sm text-ocean-zacht">{emptyText}</Text> : null;
   }
 
   const zichtbaar = groepen.filter((g) => g.items.length > 0);
 
   return (
     <View className="relative pl-7">
-      <View className="absolute bottom-2 left-[7px] top-2 w-0.5 bg-zinc-800" />
+      <View className="absolute bottom-2 left-[7px] top-2 w-0.5 bg-ocean-lijn" />
       {zichtbaar.map((groep, gi) => {
         const laatsteGroep = gi === zichtbaar.length - 1;
         return (
           <Fragment key={groep.key}>
             {groep.title ? (
-              <Text className="pb-3.5 text-xs font-semibold uppercase tracking-[0.8px] text-zinc-400">
+              <Text className="pb-3.5 text-[15px] font-semibold text-ocean-zacht">
                 {groep.title}
               </Text>
             ) : null}
@@ -74,16 +74,16 @@ function TimelineItem({ transactie, meta, ruimteOnder }: { transactie: Transacti
   return (
     <View className="relative" style={{ paddingBottom: ruimteOnder }}>
       <View
-        className={`absolute -left-7 top-[3px] h-4 w-4 rounded-full border-2 bg-zinc-950 ${
-          uit ? 'border-rose-400' : 'border-emerald-400'
+        className={`absolute -left-7 top-[3px] h-4 w-4 rounded-full border-2 bg-ocean-bg ${
+          uit ? 'border-rose-300' : 'border-ocean-accent'
         }`}
       />
       <View className="flex-row items-start justify-between gap-3">
         <View className="min-w-0 flex-1">
-          <Text className="text-[15px] font-semibold text-zinc-50">{transactie.label}</Text>
-          {meta ? <Text className="mt-0.5 text-xs text-zinc-400">{meta}</Text> : null}
+          <Text className="text-base font-semibold text-ocean-tekst">{transactie.label}</Text>
+          {meta ? <Text className="text-sm text-ocean-zacht">{meta}</Text> : null}
         </View>
-        <Text className={`text-[15px] font-bold ${uit ? 'text-rose-300' : 'text-emerald-300'}`}>
+        <Text className={`text-base font-bold ${uit ? 'text-rose-300' : 'text-ocean-tekst'}`}>
           {formatBedrag(transactie.bedrag)}
         </Text>
       </View>

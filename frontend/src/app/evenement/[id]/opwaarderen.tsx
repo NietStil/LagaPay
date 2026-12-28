@@ -14,6 +14,7 @@ import {
   Icon,
   InfoNote,
   LoadingState,
+  SaldoGetal,
   Screen,
   ScreenHeader,
   goBack,
@@ -48,7 +49,7 @@ export default function OpwaarderenScreen() {
 
   if (loading) {
     return (
-      <Screen gap={28}>
+      <Screen gap={18}>
         {kop()}
         <LoadingState />
       </Screen>
@@ -56,7 +57,7 @@ export default function OpwaarderenScreen() {
   }
   if (!data) {
     return (
-      <Screen gap={28}>
+      <Screen gap={18}>
         {kop()}
         <ErrorState message={error ?? ''} onRetry={reload} />
       </Screen>
@@ -68,7 +69,7 @@ export default function OpwaarderenScreen() {
 
   if (!evenement.open) {
     return (
-      <Screen gap={28} onRefresh={refresh} refreshing={refreshing}>
+      <Screen gap={18} onRefresh={refresh} refreshing={refreshing}>
         {kop(subtitle)}
         <EmptyState
           icon="lock"
@@ -80,7 +81,7 @@ export default function OpwaarderenScreen() {
   }
   if (voor === 'groep' && !groep) {
     return (
-      <Screen gap={28} onRefresh={refresh} refreshing={refreshing}>
+      <Screen gap={18} onRefresh={refresh} refreshing={refreshing}>
         {kop(subtitle)}
         <EmptyState
           icon="user"
@@ -111,26 +112,38 @@ export default function OpwaarderenScreen() {
 
   return (
     <Screen
-      gap={28}
+      gap={18}
       onRefresh={refresh}
       refreshing={refreshing}
       footer={
-        <Button title={`Opwaarderen · ${prijs(aantal)}`} size="lg" loading={bezig} onPress={() => void betaal()} />
+        <Button title={`Opwaarderen · ${prijs(aantal)}`} loading={bezig} onPress={() => void betaal()} />
       }
     >
       {kop(subtitle)}
 
       {fout ? <ErrorBanner message={fout} /> : null}
 
-      <View className="items-center pt-3" accessibilityLiveRegion="polite">
-        <Text
-          adjustsFontSizeToFit
-          numberOfLines={1}
-          className="text-center text-[96px] font-extrabold leading-[96px] tracking-[-3px] text-zinc-50"
+      <View className="flex-row items-center justify-between gap-2 rounded-[28px] bg-ocean-vlak p-5">
+        <StapKnop
+          icon="minus"
+          label="Eén munt minder"
+          disabled={aantal <= MIN_AANTAL}
+          onPress={() => zetAantal(aantal - 1)}
+        />
+        <View
+          accessible
+          accessibilityLabel={formatMunten(aantal)}
+          accessibilityLiveRegion="polite"
+          className="min-w-0 shrink"
         >
-          {aantal}
-        </Text>
-        <Text className="mt-2 text-lg font-semibold text-purple-300">{aantal === 1 ? 'munt' : 'munten'}</Text>
+          <SaldoGetal munten={aantal} />
+        </View>
+        <StapKnop
+          icon="plus"
+          label="Eén munt meer"
+          disabled={aantal >= MAX_AANTAL}
+          onPress={() => zetAantal(aantal + 1)}
+        />
       </View>
 
       <View className="flex-row gap-2.5">
@@ -143,33 +156,17 @@ export default function OpwaarderenScreen() {
               accessibilityRole="button"
               accessibilityLabel={`${n} munten, ${prijs(n)}`}
               accessibilityState={{ selected: gekozen }}
-              className={`min-w-0 flex-1 items-center gap-1 rounded-2xl pb-3 pt-3.5 ${
-                gekozen ? 'border-[1.5px] border-purple-700 bg-purple-950' : 'border border-zinc-800 bg-zinc-900 active:opacity-80'
+              className={`min-h-[68px] min-w-0 flex-1 items-center justify-center rounded-[18px] border-[1.5px] bg-ocean-vlak ${
+                gekozen ? 'border-ocean-accent' : 'border-ocean-vlak active:opacity-80'
               }`}
             >
-              <Text className={`text-xl font-bold ${gekozen ? 'text-white' : 'text-zinc-50'}`}>{n}</Text>
-              <Text numberOfLines={1} className={`text-[11px] ${gekozen ? 'text-purple-200' : 'text-zinc-400'}`}>
+              <Text className="text-xl font-bold text-ocean-tekst">{n}</Text>
+              <Text numberOfLines={1} className="text-sm text-ocean-zacht">
                 {prijs(n)}
               </Text>
             </Pressable>
           );
         })}
-      </View>
-
-      <View className="-mt-2 flex-row items-center justify-center gap-4">
-        <StapKnop
-          icon="minus"
-          label="Eén munt minder"
-          disabled={aantal <= MIN_AANTAL}
-          onPress={() => zetAantal(aantal - 1)}
-        />
-        <Text className="text-[13px] text-zinc-400">Of stel zelf een aantal in</Text>
-        <StapKnop
-          icon="plus"
-          label="Eén munt meer"
-          disabled={aantal >= MAX_AANTAL}
-          onPress={() => zetAantal(aantal + 1)}
-        />
       </View>
 
       <InfoNote icon="info">
@@ -186,7 +183,7 @@ interface StapKnopProps {
   onPress: () => void;
 }
 
-/** 44x44 minus/plus button of the custom amount stepper. */
+/** 48x48 minus/plus button of the custom amount stepper. */
 function StapKnop({ icon, label, disabled, onPress }: StapKnopProps) {
   return (
     <Pressable
@@ -195,12 +192,11 @@ function StapKnop({ icon, label, disabled, onPress }: StapKnopProps) {
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
-      hitSlop={4}
-      className={`h-11 w-11 items-center justify-center rounded-[14px] border border-zinc-700 bg-zinc-900 ${
+      className={`h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-[1.5px] border-ocean-rand ${
         disabled ? 'opacity-40' : 'active:opacity-70'
       }`}
     >
-      <Icon name={icon} size={20} color={kleuren.zinc50} />
+      <Icon name={icon} size={22} color={kleuren.tekst} />
     </Pressable>
   );
 }

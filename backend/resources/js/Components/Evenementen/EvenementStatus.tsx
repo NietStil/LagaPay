@@ -10,18 +10,18 @@ export const STATUS_VOLGORDE: EvenementStatus[] = ['open', 'gepland', 'gesloten'
 
 export const STATUS_LABEL: Record<EvenementStatus, string> = { open: 'Open', gepland: 'Gepland', gesloten: 'Gesloten' };
 
-/** Badge colours: open green, gepland blue, gesloten grey. */
+/** Badge colours, the same as the Evenementen page and kalender: open filled teal, gepland teal outline, gesloten grey-blue. */
 export const STATUS_KLEUR: Record<EvenementStatus, string> = {
-    open: 'bg-emerald-950 text-emerald-300 border border-emerald-800/50',
-    gepland: 'bg-blue-950 text-blue-300 border border-blue-800/50',
-    gesloten: 'bg-zinc-800 text-zinc-400 border border-zinc-700/50',
+    open: 'bg-ocean-accent text-ocean-bg border border-ocean-accent',
+    gepland: 'text-ocean-accent border border-ocean-accent',
+    gesloten: 'bg-ocean-lijn text-ocean-tekst border border-ocean-lijn',
 };
 
 /** Text colour for a status heading (same colours as the badges). */
 export const STATUS_TEKST: Record<EvenementStatus, { tekst: string }> = {
-    open: { tekst: 'text-emerald-400' },
-    gepland: { tekst: 'text-blue-400' },
-    gesloten: { tekst: 'text-zinc-400' },
+    open: { tekst: 'text-ocean-accent' },
+    gepland: { tekst: 'text-ocean-accent' },
+    gesloten: { tekst: 'text-ocean-zacht' },
 };
 
 export function evenementStatus(evenement: { open: boolean; start_datum: string | Date | null }, nu: Date = new Date()): EvenementStatus {

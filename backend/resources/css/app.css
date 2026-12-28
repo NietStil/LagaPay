@@ -7,7 +7,27 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 
+    /* Ocean teal: the colours of the whole website (the app has the same in frontend/tailwind.config.js). */
+    --color-ocean-bg: #0b132b;
+    --color-ocean-vlak: #243052;
+    --color-ocean-lijn: #3a506b;
+    /* rand: edge of fields. geel: needs attention soon. rood: filled button for what can't be undone. Teal is for actions and the status of an evenement. */
+    --color-ocean-rand: #6e89ab;
+    --color-ocean-geel: #f2c14e;
+    --color-ocean-rood: #c93540;
+    --color-ocean-accent: #5bc0be;
+    --color-ocean-tekst: #f3f7fb;
+    --color-ocean-zacht: #b7c2d6;
+
     --color-lagared: #ea1a35;
     --color-lagared-light: #f48a97;
     --color-lagared-dark: #b2071b;
+}
+
+/* Always keep room for the scrollbar, so the navigation doesn't shift between short and long pages. */
+html {
+    scrollbar-gutter: stable;
+    /* Dark scrollbars and native controls (selects, date pickers). */
+    color-scheme: dark;
+    scrollbar-color: var(--color-ocean-lijn) var(--color-ocean-bg);
 }

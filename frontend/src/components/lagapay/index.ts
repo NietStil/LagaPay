@@ -16,7 +16,6 @@ export {
   ListRow,
   Tile,
   type CardProps,
-  type CardRadius,
   type CardVariant,
   type IconBoxProps,
   type IconBoxVariant,
@@ -25,7 +24,7 @@ export {
   type ListRowVariant,
   type TileProps,
 } from './card';
-export { HeroCard, type HeroCardProps, type HeroCardVariant } from './hero-card';
+export { HeroCard, SaldoGetal, type HeroCardProps } from './hero-card';
 export { Icon, ICON_NAMES, type IconName, type IconProps } from './icon';
 export { kleuren } from './kleuren';
 export { MeldingHost } from './melding-host';

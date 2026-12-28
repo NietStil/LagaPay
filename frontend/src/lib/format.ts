@@ -78,6 +78,19 @@ export function formatDatumBereikKort(start: string, eind?: string | null): stri
   return `${formatDatum(start)} – ${formatDatum(eind)}`;
 }
 
+/** "vandaag", "morgen", "over 9 dagen" (calendar days), for an evenement that hasn't started yet. */
+export function formatOverDagen(start: string): string {
+  const dag = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const dagen = Math.round((dag(parseDatum(start)) - dag(new Date())) / 86_400_000);
+  if (dagen <= 0) return 'vandaag';
+  return dagen === 1 ? 'morgen' : `over ${dagen} dagen`;
+}
+
+/** When an open evenement is: "over 9 dagen" before it starts, then "nog t/m 26 dec". */
+export function formatWanneer(start: string, eind: string): string {
+  return parseDatum(start).getTime() > Date.now() ? formatOverDagen(start) : `nog t/m ${formatDatum(eind)}`;
+}
+
 /** "21:42" */
 export function formatTijd(iso: string): string {
   const d = parseDatum(iso);

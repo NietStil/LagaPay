@@ -1,19 +1,10 @@
-import React, { useState } from 'react';
-import {
-  TextInput,
-  TouchableOpacity,
-  ActivityIndicator,
-  View,
-  KeyboardAvoidingView,
-  Platform,
-  TouchableWithoutFeedback,
-  Keyboard,
-  Text,
-  ScrollView,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useState } from 'react';
+import { Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { Button } from '@/components/lagapay';
+import { AuthScherm } from '@/components/tabs/auth-scherm';
+import { TekstVeld } from '@/components/tabs/tekst-veld';
 import { foutmelding, wachtwoordVergeten } from '@/lib/api/lagapay';
 
 /**
@@ -59,109 +50,41 @@ export default function WachtwoordVergetenScreen() {
     }
   };
 
+  if (verstuurdNaar) {
+    return (
+      <AuthScherm titel="Controleer je inbox" tekst={melding ?? undefined}>
+        <Text className="text-[15px] leading-[22px] text-ocean-zacht">
+          Verstuurd naar <Text className="font-semibold text-ocean-tekst">{verstuurdNaar}</Text>. Open de link, kies een
+          nieuw wachtwoord en log daarna hier in.
+        </Text>
+        <View className="gap-3">
+          <Button title="Terug naar inloggen" onPress={terugNaarLogin} />
+          <Button title="Ander e-mailadres gebruiken" variant="secondary" onPress={() => setVerstuurdNaar(null)} />
+        </View>
+      </AuthScherm>
+    );
+  }
+
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      className="flex-1 bg-zinc-950"
+    <AuthScherm
+      titel="Wachtwoord vergeten"
+      tekst="Vul je e-mailadres in, dan sturen we je een link om een nieuw wachtwoord in te stellen."
+      fout={error}
+      voet={{ vraag: 'Weet je het weer?', actie: 'Inloggen', onPress: terugNaarLogin }}
     >
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <ScrollView
-          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 24, paddingHorizontal: 16 }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <SafeAreaView edges={['top', 'left', 'right']} className="w-full max-w-md mx-auto items-center my-auto">
-
-            {/* Header */}
-            <View className="items-center mb-8">
-              <Text className="text-3xl font-bold text-white tracking-tight text-center">
-                Wachtwoord Vergeten
-              </Text>
-              <Text className="text-zinc-400 mt-2 text-base text-center">
-                Vul je e-mailadres in en we sturen je een link om een nieuw wachtwoord in te stellen
-              </Text>
-            </View>
-
-            {/* Card Container */}
-            <View className="w-full bg-zinc-900 rounded-3xl p-6 sm:p-8 border border-zinc-800 shadow-xl">
-
-              {verstuurdNaar ? (
-                <View className="items-center">
-                  <View className="w-14 h-14 rounded-full bg-purple-950/50 border border-purple-800/50 items-center justify-center mb-4">
-                    <Text className="text-purple-300 text-2xl font-bold">✓</Text>
-                  </View>
-                  <Text className="text-white text-lg font-semibold text-center">Controleer je inbox</Text>
-                  <Text className="text-zinc-400 text-base text-center mt-2">{melding}</Text>
-                  <Text className="text-zinc-500 text-sm text-center mt-3">
-                    Verstuurd naar <Text className="text-zinc-300 font-medium">{verstuurdNaar}</Text>. Open de link,
-                    kies een nieuw wachtwoord en log daarna hier in.
-                  </Text>
-
-                  <TouchableOpacity
-                    onPress={terugNaarLogin}
-                    className="w-full mt-6 py-4 px-4 bg-purple-700 active:bg-purple-800 rounded-2xl items-center justify-center"
-                  >
-                    <Text className="text-white font-bold text-base">Terug naar inloggen</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity onPress={() => setVerstuurdNaar(null)} className="mt-4 p-2">
-                    <Text className="text-purple-400 font-semibold text-base">Ander e-mailadres gebruiken</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <View className="space-y-5">
-                  {/* Validation Errors */}
-                  {error && (
-                    <View className="mb-2 p-4 rounded-xl bg-rose-950/40 border border-rose-800/50">
-                      <Text className="text-rose-300 text-sm font-medium">{error}</Text>
-                    </View>
-                  )}
-
-                  {/* Email Field */}
-                  <View>
-                    <Text className="text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-2.5">
-                      E-mailadres
-                    </Text>
-                    <TextInput
-                      className="w-full px-4 py-4 bg-zinc-950/60 border border-zinc-800 rounded-2xl text-white placeholder-zinc-500 text-base"
-                      placeholder="naam@voorbeeld.nl"
-                      placeholderTextColor="#71717a"
-                      value={email}
-                      onChangeText={setEmail}
-                      autoCapitalize="none"
-                      keyboardType="email-address"
-                      autoComplete="email"
-                      returnKeyType="send"
-                      onSubmitEditing={handleVersturen}
-                    />
-                  </View>
-
-                  {/* Submit Button */}
-                  <TouchableOpacity
-                    onPress={handleVersturen}
-                    disabled={isSubmitting}
-                    className="w-full mt-2 py-4 px-4 bg-purple-700 active:bg-purple-800 rounded-2xl items-center justify-center flex-row opacity-100 disabled:opacity-70"
-                  >
-                    {isSubmitting ? (
-                      <ActivityIndicator color="#FFFFFF" size="small" />
-                    ) : (
-                      <Text className="text-white font-bold text-base">Herstellink versturen</Text>
-                    )}
-                  </TouchableOpacity>
-
-                  {/* Back to login */}
-                  <View className="flex-row justify-center items-center mt-6 pt-4 border-t border-zinc-800">
-                    <Text className="text-zinc-400 text-base">Weet je je wachtwoord weer? </Text>
-                    <TouchableOpacity onPress={terugNaarLogin}>
-                      <Text className="text-purple-400 font-semibold text-base">Inloggen</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
-            </View>
-          </SafeAreaView>
-        </ScrollView>
-      </TouchableWithoutFeedback>
-    </KeyboardAvoidingView>
+      <TekstVeld
+        label="E-mailadres"
+        placeholder="naam@voorbeeld.nl"
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="email-address"
+        autoComplete="email"
+        returnKeyType="send"
+        onSubmitEditing={() => void handleVersturen()}
+      />
+      <Button title="Herstellink versturen" onPress={() => void handleVersturen()} loading={isSubmitting} />
+    </AuthScherm>
   );
 }

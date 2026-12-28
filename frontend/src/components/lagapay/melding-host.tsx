@@ -26,13 +26,13 @@ export function MeldingHost() {
         <Pressable
           onPress={() => {}}
           accessibilityViewIsModal
-          className="w-full max-w-[340px] gap-5 rounded-3xl border border-zinc-800 bg-zinc-900 p-5"
+          className="w-full max-w-[340px] gap-5 rounded-3xl bg-ocean-vlak p-5"
         >
           <View className="gap-1.5">
-            <Text accessibilityRole="header" className="text-lg font-bold text-zinc-50">
+            <Text accessibilityRole="header" className="text-lg font-bold text-ocean-tekst">
               {popup.titel}
             </Text>
-            {popup.tekst ? <Text className="text-sm leading-5 text-zinc-400">{popup.tekst}</Text> : null}
+            {popup.tekst ? <Text className="text-sm leading-5 text-ocean-zacht">{popup.tekst}</Text> : null}
           </View>
 
           {popup.annuleerLabel ? (
@@ -40,7 +40,7 @@ export function MeldingHost() {
               <Button title={popup.annuleerLabel} variant="secondary" onPress={annuleer} className="flex-1" />
               <Button
                 title={popup.bevestigLabel}
-                variant={popup.destructief ? 'danger' : 'primary'}
+                variant={popup.destructief ? 'definitief' : 'primary'}
                 onPress={() => popup.sluit(true)}
                 className="flex-1"
               />
