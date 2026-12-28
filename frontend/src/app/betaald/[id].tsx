@@ -7,12 +7,12 @@ import { useEffect, useState } from 'react';
 import { AppState, Linking, Text, View } from 'react-native';
 import { router, useIsFocused, useLocalSearchParams, type Href } from 'expo-router';
 
-import { Button, EmptyState, ErrorState, LoadingState, Screen, ScreenHeader } from '@/components/lagapay';
+import { Button, ErrorState, IconBox, LoadingState, SaldoGetal, Screen, ScreenHeader } from '@/components/lagapay';
 import { useAuth } from '@/context/auth-context';
 import { foutmelding, getOpwaardering } from '@/lib/api/lagapay';
 import type { Opwaardering, OpwaarderingStatus } from '@/lib/api/types';
 import { openBetaalpagina, sluitBetaalpagina } from '@/lib/betaalpagina';
-import { formatMunten } from '@/lib/format';
+import { formatEuro, formatMunten } from '@/lib/format';
 
 const isKlaar = (status: OpwaarderingStatus) => status !== 'open' && status !== 'pending';
 
@@ -106,7 +106,7 @@ function Betaling({ id }: { id: string }) {
 
   if (!opwaardering) {
     return (
-      <Screen gap={28}>
+      <Screen gap={18}>
         <ScreenHeader title="Betaling" fallbackHref="/" />
         {fout ? (
           <ErrorState message={fout} onRetry={() => setPoging((n) => n + 1)} />
@@ -117,21 +117,33 @@ function Betaling({ id }: { id: string }) {
     );
   }
 
-  const { status, munten, voor, evenement_id, checkout_url } = opwaardering;
+  const { status, munten, bedrag, voor, evenement_id, checkout_url } = opwaardering;
   const evenementHref: Href = voor === 'groep' ? `/evenement/${evenement_id}/groep` : `/evenement/${evenement_id}`;
+  const saldoNaam = voor === 'groep' ? 'het saldo van je groep' : 'je saldo';
   const naarEvenement = (variant: 'primary' | 'secondary') => (
-    <Button title="Naar het evenement" variant={variant} size="lg" onPress={() => gaNaar(evenementHref)} />
+    <Button title="Naar het evenement" variant={variant} onPress={() => gaNaar(evenementHref)} />
   );
 
   if (status === 'paid') {
     return (
-      <Screen gap={28} footer={naarEvenement('primary')}>
+      <Screen gap={18} footer={naarEvenement('primary')}>
         <ScreenHeader title="Betaald" fallbackHref={evenementHref} />
-        <EmptyState
-          icon="check"
-          title={`${formatMunten(munten)} toegevoegd`}
-          text={voor === 'groep' ? 'Ze staan op het saldo van je groep.' : 'Ze staan op je saldo.'}
-        />
+        <View
+          accessible
+          accessibilityLabel={`${formatMunten(munten)} toegevoegd aan ${saldoNaam}, ${formatEuro(Number(bedrag))} betaald`}
+          accessibilityLiveRegion="polite"
+          className="gap-4 rounded-[28px] bg-ocean-vlak p-5"
+        >
+          <View className="flex-row items-center gap-3">
+            <IconBox icon="check" variant="accent" />
+            <Text className="min-w-0 flex-1 text-[17px] font-semibold text-ocean-tekst">Toegevoegd aan {saldoNaam}</Text>
+          </View>
+          <SaldoGetal munten={munten} />
+          <View className="flex-row justify-between border-t border-ocean-lijn pt-4">
+            <Text className="text-[15px] text-ocean-zacht">Betaald</Text>
+            <Text className="text-[15px] font-semibold text-ocean-tekst">{formatEuro(Number(bedrag))}</Text>
+          </View>
+        </View>
       </Screen>
     );
   }
@@ -139,12 +151,12 @@ function Betaling({ id }: { id: string }) {
   if (status === 'failed' || status === 'canceled' || status === 'expired') {
     return (
       <Screen
-        gap={28}
+        gap={18}
         footer={
           <View className="gap-3">
             <Button
               title="Opnieuw proberen"
-              size="lg"
+             
               onPress={() => gaNaar(`/evenement/${evenement_id}/opwaarderen?voor=${voor}`)}
             />
             {naarEvenement('secondary')}
@@ -152,18 +164,18 @@ function Betaling({ id }: { id: string }) {
         }
       >
         <ScreenHeader title="Niet betaald" fallbackHref={evenementHref} />
-        <EmptyState icon="info" title={MISLUKT[status]} text="Er zijn geen munten toegevoegd." />
+        <ErrorState title={MISLUKT[status]} message="Er zijn geen munten toegevoegd." />
       </Screen>
     );
   }
 
   return (
     <Screen
-      gap={28}
+      gap={18}
       footer={
         <View className="gap-3">
           {status === 'open' && checkout_url ? (
-            <Button title="Naar de betaalpagina" size="lg" onPress={() => openBetaalpagina(checkout_url)} />
+            <Button title="Naar de betaalpagina" onPress={() => openBetaalpagina(checkout_url)} />
           ) : null}
           {naarEvenement('secondary')}
         </View>
@@ -171,7 +183,7 @@ function Betaling({ id }: { id: string }) {
     >
       <ScreenHeader title="Betaling" fallbackHref={evenementHref} />
       <LoadingState label="Betaling verwerken…" />
-      <Text className="text-center text-sm leading-5 text-zinc-400" accessibilityLiveRegion="polite">
+      <Text className="text-center text-sm leading-5 text-ocean-zacht" accessibilityLiveRegion="polite">
         {fout
           ? 'Geen verbinding. We proberen het vanzelf opnieuw.'
           : duurtLang

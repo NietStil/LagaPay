@@ -63,9 +63,10 @@ return [
     | - test betaling: until tickets are paid through Mollie, tickets kopen is
     |   booked straight away without a payment (BetaalService);
     | - dev scan: the app can scan your own ticket at the entrance and pay at
-    |   a terminal as if your kaart was scanned (otherwise those routes 404).
+    |   a terminal as if your kaart was scanned (otherwise those routes 404);
+    | - dev opwaarderen: munten without paying (otherwise 404).
     | On only for APP_ENV=local, so a production deploy can't hand out free
-    | tickets by accident.
+    | munten or tickets by accident.
     |
     */
 

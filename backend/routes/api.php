@@ -66,6 +66,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/kaarten/permanent', [KaartController::class, 'permanent'])->name('evenementen.kaarten.permanent');
         Route::post('/kaarten/scan', [KaartController::class, 'scan'])->name('evenementen.kaarten.scan');
         Route::post('/opwaarderingen', [OpwaarderingController::class, 'start'])->middleware('throttle:20,1,opwaarderen')->name('evenementen.opwaarderingen.start');
+        // Development only (config lagapay.is_local), otherwise 404.
+        Route::post('/dev-opwaarderen', [OpwaarderingController::class, 'dev'])->name('evenementen.dev-opwaarderen');
         Route::post('/munten/delen', [MuntOverdrachtController::class, 'delen'])->name('evenementen.munten.delen');
     });
 

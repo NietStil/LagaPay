@@ -73,6 +73,16 @@ export async function startOpwaardering(
   return res.data.opwaardering;
 }
 
+/** Development only (backend lagapay.is_local): munten without paying. */
+export async function devOpwaarderen(
+  evenementId: number | string,
+  munten: number,
+  voor: PersoonlijkOfGroep,
+): Promise<Opwaardering> {
+  const res = await apiClient.post(`/evenementen/${evenementId}/dev-opwaarderen`, { munten, voor });
+  return res.data.opwaardering;
+}
+
 /** How my payment is doing. `paid` = the munten are on the saldo. */
 export async function getOpwaardering(id: number | string): Promise<Opwaardering> {
   const res = await apiClient.get(`/opwaarderingen/${id}`);

@@ -37,8 +37,8 @@ export default function Betaald({ appLink, androidPackage }: BetaaldProps) {
         <WebLayout title="Terug naar de app">
             <div className="space-y-8 text-center">
                 <div>
-                    <h1 className="text-3xl font-extrabold tracking-tight text-white">Terug naar de app</h1>
-                    <p className="mt-3 text-zinc-400">
+                    <h1 className="text-3xl font-extrabold tracking-tight text-ocean-tekst">Terug naar de app</h1>
+                    <p className="mt-3 text-ocean-zacht">
                         In de LagaPay-app zie je of je betaling gelukt is.
                         {soort === 'anders' && ' Je kunt dit venster sluiten.'}
                     </p>
@@ -47,7 +47,7 @@ export default function Betaald({ appLink, androidPackage }: BetaaldProps) {
                 {soort !== 'anders' && (
                     <a
                         href={href}
-                        className="block py-3.5 px-4 bg-purple-700 hover:bg-purple-800 text-white text-center font-semibold rounded-xl transition-colors"
+                        className="block py-3.5 px-4 bg-ocean-accent hover:bg-ocean-accent/85 text-ocean-bg text-center font-semibold rounded-xl transition-colors"
                     >
                         Open de app
                     </a>

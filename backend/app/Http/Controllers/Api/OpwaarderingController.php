@@ -47,6 +47,30 @@ class OpwaarderingController extends Controller
         return $this->antwoord($opwaardering);
     }
 
+    /** Development only (config lagapay.is_local, otherwise 404): { munten, voor } → munten without paying. */
+    public function dev(Request $request): JsonResponse
+    {
+        if (! config('lagapay.is_local')) {
+            return response()->json(['message' => 'Niet gevonden.'], 404);
+        }
+
+        $validated = $request->validate([
+            'munten' => ['required', 'integer', 'min:1', 'max:500'],
+            'voor'   => ['required', 'string', Rule::in(['persoonlijk', 'groep'])],
+        ]);
+
+        try {
+            return $this->antwoord($this->opwaardeerService->dev(
+                $request->user(),
+                $request->attributes->get('evenement'),
+                (int) $validated['munten'],
+                $validated['voor'],
+            ));
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        }
+    }
+
     /** How one of my opwaarderingen is doing; the app calls this every few seconds while it shows "processing". */
     public function show(Request $request, int $opwaardering): JsonResponse
     {

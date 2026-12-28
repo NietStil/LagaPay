@@ -159,6 +159,10 @@ timeout), which gives the same opwaardering back. After a final `status` other t
 403 gesloten / no Mollie key; 422 validation, not in a groep, or the key was used for another purchase; 502 Mollie refuses it (new key);
 503 Mollie unreachable (retry with the same key).
 
+`POST /evenementen/{id}/dev-opwaarderen` `{ munten, voor }` → `{ opwaardering: Opwaardering }` *(development only)*
+Munten without paying, straight away (`status` paid). 404 unless `config('lagapay.is_local')`; 403 gesloten; 422 as above. The app shows it as
+"Zonder betalen (dev)" on Opwaarderen in development builds.
+
 `GET /opwaarderingen/{id}` → `{ opwaardering: Opwaardering }`
 One of my opwaarderingen, for the app to ask every few seconds while it shows "processing". Asks Mollie itself (at most once per 5 s),
 so it doesn't depend on the webhook. `open` and `pending` can still change; `paid` = the munten are on the saldo. 404 not mine; 429 over 60 per minute.
@@ -369,7 +373,7 @@ The app shows it as "Scan (dev)" on Mijn tickets in development builds when `GET
 ### Profiel
 
 `GET /omgeving` → `{ is_local: boolean }` *(no auth needed)*
-Whether the backend runs with `APP_ENV=local` (`config('lagapay.is_local')`), i.e. whether the dev endpoints (dev-scan, dev-afrekenen)
+Whether the backend runs with `APP_ENV=local` (`config('lagapay.is_local')`), i.e. whether the dev endpoints (dev-scan, dev-afrekenen, dev-opwaarderen)
 and test betalingen work. Development builds of the app ask it once per start (`hooks/use-dev-modus.ts`) and only then show the dev buttons.
 
 `GET /user` *(already exists)* → `User` + `heeft_wachtwoord: boolean` (false for Google-only accounts; only on this endpoint, not in the `user` of login/register/profiel responses)

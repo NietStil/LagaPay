@@ -5,8 +5,11 @@ namespace App\Services\Betalen;
 use App\Enums\OpwaarderingStatus;
 use App\Models\Evenement;
 use App\Models\Gebruiker;
+use App\Models\Groep;
 use App\Models\Opwaardering;
+use App\Services\Mobiel\PortemonneeService;
 use App\Services\Mobiel\ToegangService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
@@ -16,6 +19,7 @@ class OpwaardeerService
     public function __construct(
         protected MollieService $mollie,
         protected ToegangService $toegang,
+        protected PortemonneeService $portemonnee,
     ) {}
 
     /**
@@ -37,11 +41,7 @@ class OpwaardeerService
             throw new \DomainException('Dit evenement is gesloten.');
         }
 
-        $groep = $voor === 'groep' ? $this->toegang->mijnGroep($gebruiker->id, $evenement->id) : null;
-
-        if ($voor === 'groep' && ! $groep) {
-            throw ValidationException::withMessages(['voor' => 'Je zit niet in een groep van dit evenement.']);
-        }
+        $groep = $this->groepVoor($gebruiker, $evenement, $voor);
 
         // 1. Save it before calling Mollie. The unique index makes sure that of two simultaneous calls one makes the
         //    row and the other gets that same row.
@@ -86,6 +86,49 @@ class OpwaardeerService
         ]);
 
         return $opwaardering->refresh();
+    }
+
+    /**
+     * Development only (the controller checks lagapay.is_local): munten without paying, straight away. Books them like a
+     * paid opwaardering, but without Mollie (no mollie_id, method "dev").
+     *
+     * @throws \DomainException evenement gesloten
+     * @throws ValidationException voor = groep while I'm not in a groep
+     */
+    public function dev(Gebruiker $gebruiker, Evenement $evenement, int $munten, string $voor): Opwaardering
+    {
+        if (! $evenement->open) {
+            throw new \DomainException('Dit evenement is gesloten.');
+        }
+
+        $groep = $this->groepVoor($gebruiker, $evenement, $voor);
+
+        return DB::transaction(function () use ($gebruiker, $evenement, $munten, $groep) {
+            $opwaardering = Opwaardering::create([
+                'status'           => OpwaarderingStatus::Paid,
+                'munten'           => $munten,
+                'amount'           => $evenement->bedragVoor($munten),
+                'method'           => 'dev',
+                'gebruiker_id'     => $gebruiker->id,
+                'evenement_id'     => $evenement->id,
+                'groep_id'         => $groep?->id,
+                'bijgeschreven_op' => now(),
+            ]);
+            $this->portemonnee->boek($gebruiker, $evenement, $groep, 'opwaardering', $munten, $opwaardering->id);
+
+            return $opwaardering;
+        }, attempts: 3);
+    }
+
+    /** My groep when the munten are for it; null = my persoonlijke wallet. */
+    private function groepVoor(Gebruiker $gebruiker, Evenement $evenement, string $voor): ?Groep
+    {
+        if ($voor !== 'groep') {
+            return null;
+        }
+
+        return $this->toegang->mijnGroep($gebruiker->id, $evenement->id)
+            ?? throw ValidationException::withMessages(['voor' => 'Je zit niet in een groep van dit evenement.']);
     }
 
     private function nogZonderBetaling(Opwaardering $opwaardering)

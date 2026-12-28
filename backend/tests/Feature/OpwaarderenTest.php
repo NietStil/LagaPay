@@ -146,6 +146,35 @@ class OpwaarderenTest extends TestCase
         $this->getJson($url)->assertNotFound();
     }
 
+    public function test_dev_opwaarderen_alleen_lokaal(): void
+    {
+        $host = 'http://api.' . parse_url(config('app.url'), PHP_URL_HOST);
+        $url = "{$host}/evenementen/{$this->evenement->id}/dev-opwaarderen";
+        $persoonlijk = ['munten' => 20, 'voor' => 'persoonlijk'];
+
+        config(['lagapay.is_local' => false]);
+        $this->postJson($url, $persoonlijk)->assertNotFound();
+        $this->assertDatabaseCount('opwaarderingen', 0);
+
+        // Also without a Mollie key.
+        config(['lagapay.is_local' => true, 'services.mollie.key' => null]);
+        $id = $this->postJson($url, $persoonlijk)->assertOk()->assertJsonPath('opwaardering.status', 'paid')->json('opwaardering.id');
+        $this->getJson("{$host}/opwaarderingen/{$id}")->assertOk()->assertJsonPath('opwaardering.bedrag', '22.00');
+        $this->getJson("{$host}/evenementen/{$this->evenement->id}")->assertJsonPath('saldo', 20);
+        $this->assertDatabaseHas('transacties', ['opwaardering_id' => $id, 'type' => 'opwaardering', 'hoeveelheid' => 20]);
+
+        $this->postJson($url, ['voor' => 'groep'] + $persoonlijk)->assertUnprocessable()->assertJsonValidationErrors('voor');
+        $groep = Groep::factory()->create(['evenement_id' => $this->evenement->id]);
+        $groep->gebruikers()->attach($this->ik->id);
+        $this->postJson($url, ['voor' => 'groep'] + $persoonlijk)->assertOk()->assertJsonPath('opwaardering.voor', 'groep');
+        $this->assertDatabaseHas('munten', ['groep_id' => $groep->id, 'hoeveelheid' => 20]);
+
+        $this->postJson($url, ['munten' => 501] + $persoonlijk)->assertUnprocessable();
+        $this->evenement->update(['open' => false]);
+        $this->postJson($url, $persoonlijk)->assertForbidden();
+        Http::assertNothingSent();
+    }
+
     /** Waiting for one payment must not use up the attempts to start another. */
     public function test_wachten_telt_niet_mee_voor_starten(): void
     {

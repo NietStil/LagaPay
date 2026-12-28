@@ -1,5 +1,6 @@
 // Screen 14 — Opwaarderen (Opwaarderen.dc.html): choose how many munten to buy.
 // Params: id, voor = 'persoonlijk' (default) | 'groep'. Paying happens on Mollie's page; betaald/[id].tsx waits for it.
+// Development builds also get "Zonder betalen (dev)", which adds the munten straight away (backend lagapay.is_local).
 
 import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -21,9 +22,10 @@ import {
   type PersoonlijkGroep,
 } from '@/components/lagapay';
 import { useApiData } from '@/hooks/use-api-data';
-import { foutmelding, getEvenementOverzicht, startOpwaardering } from '@/lib/api/lagapay';
+import { useDevModus } from '@/hooks/use-dev-modus';
+import { devOpwaarderen, foutmelding, getEvenementOverzicht, startOpwaardering } from '@/lib/api/lagapay';
 import { openBetaalpagina } from '@/lib/betaalpagina';
-import { formatEuro } from '@/lib/format';
+import { formatEuro, formatMunten } from '@/lib/format';
 import { nieuweUuid } from '@/lib/uuid';
 
 const VASTE_AANTALLEN = [5, 10, 20, 50];
@@ -40,6 +42,7 @@ export default function OpwaarderenScreen() {
   const { data, error, loading, refreshing, reload, refresh } = useApiData(() => getEvenementOverzicht(id), [id]);
   const [aantal, setAantal] = useState(STANDAARD_AANTAL);
   const [bezig, setBezig] = useState(false);
+  const devModus = useDevModus();
   const [fout, setFout] = useState<string | null>(null);
   // The purchase I'm trying to start, kept when that fails so trying again can't make a second payment.
   const aankoopRef = useRef<{ sleutel: string; munten: number; voor: PersoonlijkGroep } | null>(null);
@@ -120,13 +123,36 @@ export default function OpwaarderenScreen() {
     }
   };
 
+  const devBetaal = async () => {
+    setBezig(true);
+    setFout(null);
+    try {
+      const opwaardering = await devOpwaarderen(id, aantal, voor);
+      router.replace(`/betaald/${opwaardering.id}`);
+    } catch (err) {
+      setFout(foutmelding(err));
+      setBezig(false);
+    }
+  };
+
   return (
     <Screen
       gap={18}
       onRefresh={refresh}
       refreshing={refreshing}
       footer={
-        <Button title={`Opwaarderen · ${prijs(aantal)}`} loading={bezig} onPress={() => void betaal()} />
+        <View className="gap-3">
+          <Button title={`Opwaarderen · ${prijs(aantal)}`} loading={bezig} onPress={() => void betaal()} />
+          {devModus ? (
+            <Button
+              title="Zonder betalen (dev)"
+              variant="secondary"
+              loading={bezig}
+              onPress={() => void devBetaal()}
+              accessibilityLabel="Opwaarderen zonder betalen, alleen in ontwikkeling"
+            />
+          ) : null}
+        </View>
       }
     >
       {kop(subtitle)}
