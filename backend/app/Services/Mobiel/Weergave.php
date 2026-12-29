@@ -25,6 +25,8 @@ class Weergave {
         'ticket'        => 'Ticket: inbegrepen munten',
         'uitgave'       => 'Uitgave',
         'terugstorting' => 'Terugstorting',
+        // A terminal sale paid back in munten (TerminalService::terugbetalen).
+        'terugbetaling' => 'Terugbetaling',
         // Munten shared through a link (MuntOverdrachtService): given away, and received.
         'overdracht_uit' => 'Munten gedeeld',
         'overdracht_in'  => 'Munten ontvangen',

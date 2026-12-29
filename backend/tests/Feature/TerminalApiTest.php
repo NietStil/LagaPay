@@ -12,9 +12,11 @@ use App\Models\Munt;
 use App\Models\MuntOverdracht;
 use App\Models\ProductCategorie;
 use App\Models\Terminal;
+use App\Models\Transactie;
 use App\Services\Evenementen\DeelnemersService;
 use App\Services\Evenementen\EvenementService;
 use App\Services\Evenementen\TransactieService;
+use App\Services\Mobiel\PortemonneeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
@@ -341,6 +343,119 @@ class TerminalApiTest extends TestCase
         $this->assertDatabaseMissing('transacties', ['gebruiker_id' => $klant->id]);
         $this->assertSame(2, DB::table('transactie_producten')->count());
         $this->getJson($this->url("/terminals/{$evenement->id}/transacties"))->assertJsonCount(2, 'transacties');
+    }
+
+    public function test_na_aanmaken_of_joinen_van_een_groep_betaalt_de_groep(): void
+    {
+        config(['lagapay.is_local' => true]);
+        $ik = $this->inloggen();
+        $evenement = $this->terminalVan();
+        $this->deelnemer($ik, $evenement);
+        $pils = $this->categorie($evenement)->producten()->create(['naam' => 'Pils', 'prijs' => 3]);
+        $portemonnee = app(PortemonneeService::class);
+        $portemonnee->boek($ik, $evenement, null, 'opwaardering', 10);
+        $betaalbron = $this->url("/evenementen/{$evenement->id}/betaalbron");
+        $betaal = fn () => $this->postJson($this->url("/terminals/{$evenement->id}/dev-afrekenen"), ['producten' => [['id' => $pils->id, 'aantal' => 1]]]);
+
+        // On the Groep page before there is a groep: nothing to store yet. Then I make one there.
+        $this->putJson($betaalbron, ['soort' => 'groep'])->assertExactJson(['betaalbron' => null]);
+        $this->postJson($this->url("/evenementen/{$evenement->id}/groepen"), ['naam' => 'De Vrienden'])->assertCreated();
+        $groep = Groep::where('naam', 'De Vrienden')->sole();
+        $portemonnee->boek($ik, $evenement, $groep, 'opwaardering', 10);
+        $betaal()->assertOk()->assertJsonPath('transactie.groep.id', $groep->id)->assertJsonPath('saldo', 7);
+
+        // Until I switch.
+        $this->putJson($betaalbron, ['soort' => 'persoonlijk'])->assertOk();
+        $betaal()->assertOk()->assertJsonPath('transactie.groep', null)->assertJsonPath('saldo', 7);
+
+        // Someone else joins with the link, and pays from the groep right away; opening the link again does the same.
+        $vriend = $this->inloggen();
+        $this->postJson($this->url('/terminals/koppelen'), ['code' => $evenement->terminal_code])->assertOk();
+        foreach ([4, 1] as $over) {
+            $this->postJson($this->url('/groepen/join'), ['code' => $groep->code])->assertOk();
+            $betaal()->assertOk()->assertJsonPath('transactie.groep.id', $groep->id)->assertJsonPath('saldo', $over);
+            $this->putJson($betaalbron, ['soort' => 'persoonlijk'])->assertOk();
+        }
+        $this->assertDatabaseMissing('transacties', ['gebruiker_id' => $vriend->id, 'groep_id' => null]);
+    }
+
+    public function test_bestelling_terugbetalen_een_keer_naar_de_wallet_die_betaalde(): void
+    {
+        config(['lagapay.is_local' => true]);
+        $ik = $this->inloggen();
+        $evenement = $this->terminalVan();
+        $this->deelnemer($ik, $evenement);
+        $pils = $this->categorie($evenement)->producten()->create(['naam' => 'Pils', 'prijs' => 3]);
+        app(PortemonneeService::class)->boek($ik, $evenement, null, 'opwaardering', 10);
+
+        $verkoop = $this->postJson($this->url("/terminals/{$evenement->id}/dev-afrekenen"), ['producten' => [['id' => $pils->id, 'aantal' => 2]]])
+            ->assertOk()->assertJsonPath('saldo', 4)->assertJsonPath('transactie.terugbetaald_op', null)->json('transactie.id');
+        $terug = $this->url("/terminals/{$evenement->id}/transacties/{$verkoop}/terugbetalen");
+
+        // Since then the price changed and the klant pays with a groep: the paid amount still goes back to the old wallet.
+        $pils->update(['prijs' => 5]);
+        $groep = Groep::factory()->create(['evenement_id' => $evenement->id]);
+        $groep->gebruikers()->attach($ik->id);
+        $this->putJson($this->url("/evenementen/{$evenement->id}/betaalbron"), ['soort' => 'groep'])->assertOk();
+
+        $this->assertNotNull($this->postJson($terug)->assertOk()->assertJsonPath('transactie.totaal', 6)->json('transactie.terugbetaald_op'));
+        $this->assertDatabaseHas('transacties', [
+            'type' => 'terugbetaling', 'hoeveelheid' => 6, 'gebruiker_id' => $ik->id, 'groep_id' => null,
+            'terugbetaling_van' => $verkoop, 'geboekt_door' => $ik->id,
+        ]);
+        // The sale itself is untouched.
+        $this->assertDatabaseHas('transacties', ['id' => $verkoop, 'type' => 'uitgave', 'hoeveelheid' => -6]);
+
+        $this->postJson($terug)->assertConflict()->assertJsonPath('message', 'Deze bestelling is al terugbetaald.');
+        $wallet = Munt::where('gebruiker_id', $ik->id)->sole();
+        $this->assertSame(10, $wallet->hoeveelheid);
+        $this->assertSame(10, app(PortemonneeService::class)->somTransacties($wallet));
+
+        // Terminal: still one sale, marked as paid back. App: a plus.
+        $lijst = $this->getJson($this->url("/terminals/{$evenement->id}/transacties"))->assertOk()->assertJsonCount(1, 'transacties');
+        $this->assertNotNull($lijst->json('transacties.0.terugbetaald_op'));
+        $this->getJson($this->url("/evenementen/{$evenement->id}/transacties"))
+            ->assertOk()
+            ->assertJsonPath('transacties.0.label', 'Terugbetaling')
+            ->assertJsonPath('transacties.0.bedrag', 6);
+    }
+
+    public function test_terugbetalen_van_een_groep_en_wat_niet_mag(): void
+    {
+        $terminal = $this->inloggen();
+        $evenement = $this->terminalVan();
+        $klant = Gebruiker::factory()->create();
+        $groep = Groep::factory()->create(['evenement_id' => $evenement->id]);
+        $portemonnee = app(PortemonneeService::class);
+        $pils = $this->categorie($evenement)->producten()->create(['naam' => 'Pils', 'prijs' => 3]);
+        $url = fn (Evenement $waar, int $transactie) => $this->url("/terminals/{$waar->id}/transacties/{$transactie}/terugbetalen");
+
+        $opwaardering = $portemonnee->boek($klant, $evenement, $groep, 'opwaardering', 10);
+        $verkoop = $portemonnee->boek($klant, $evenement, $groep, 'uitgave', 3);
+        $verkoop->producten()->create(['product' => $pils->id, 'aantal' => 1]);
+
+        $this->postJson($url($evenement, $verkoop->id))->assertOk()->assertJsonPath('transactie.groep.id', $groep->id);
+        $this->assertSame(10, (int) Munt::where('groep_id', $groep->id)->sole()->hoeveelheid);
+        $terugbetaling = $verkoop->terugbetaling()->sole();
+        $this->assertSame($terminal->id, (int) $terugbetaling->geboekt_door);
+
+        // Only sales of this evenement: not an opwaardering, a terugbetaling, something unknown or another evenement's sale.
+        $ander = $this->evenement();
+        $verkoopElders = $portemonnee->boek($klant, $ander, null, 'uitgave', 3);
+        $verkoopElders->producten()->create(['product' => $pils->id, 'aantal' => 1]);
+        foreach ([$opwaardering->id, $terugbetaling->id, 999999, $verkoopElders->id] as $id) {
+            $this->postJson($url($evenement, $id))->assertNotFound()->assertJsonPath('message', 'Bestelling niet gevonden.');
+        }
+        // And only as the actieve terminal there.
+        $this->postJson($url($ander, $verkoopElders->id))->assertNotFound();
+        $evenement->update(['open' => false]);
+        $this->postJson($url($evenement, $verkoop->id))->assertNotFound();
+
+        $this->assertSame(1, Transactie::where('type', 'terugbetaling')->count());
+
+        // An evenement with a terugbetaling can still be deleted.
+        app(EvenementService::class)->deleteEvenement($evenement->id);
+        $this->assertDatabaseMissing('transacties', ['evenement_id' => $evenement->id]);
     }
 
     private function url(string $pad): string

@@ -316,3 +316,9 @@ export function foutmelding(err: any, fallback = 'Er ging iets mis. Probeer het 
   const message = err.response.data?.message;
   return typeof message === 'string' && message ? message : fallback;
 }
+
+/** Pays a whole sale back to the wallet that paid it. 409 when that already happened, so trying again is safe. */
+export async function betaalTerug(evenementId: number | string, transactieId: number): Promise<TerminalVerkoop> {
+  const res = await apiClient.post(`/terminals/${evenementId}/transacties/${transactieId}/terugbetalen`);
+  return res.data.transactie;
+}

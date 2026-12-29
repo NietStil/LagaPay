@@ -113,16 +113,17 @@ class GroepService {
                 ->whereIn('id', DB::table('gebruiker_groep')->select('groep_id')->where('gebruiker_id', $gebruiker->id))
                 ->pluck('id');
 
-            // Already in this groep: nothing to do (also when older data put me in more groepen of this evenement).
-            if ($mijnGroepIds->contains($groep->id)) {
-                return;
+            // Already in this groep: don't join again (also when older data put me in more groepen of this evenement).
+            if (! $mijnGroepIds->contains($groep->id)) {
+                if ($mijnGroepIds->isNotEmpty()) {
+                    throw new GroepConflictException('Je zit al in een andere groep van dit evenement.');
+                }
+
+                $groep->gebruikers()->attach($gebruiker->id);
             }
 
-            if ($mijnGroepIds->isNotEmpty()) {
-                throw new GroepConflictException('Je zit al in een andere groep van dit evenement.');
-            }
-
-            $groep->gebruikers()->attach($gebruiker->id);
+            // The app opens the Groep page now, so I pay from the groep until I switch.
+            $this->kiesBetaalbron($gebruiker, $groep->evenement, 'groep');
         }, attempts: 3);
 
         return $groep;
@@ -158,6 +159,8 @@ class GroepService {
                 // The invite link (links, 10 characters) is made by Groep's creating hook.
             ]);
             $groep->gebruikers()->attach($gebruiker->id);
+            // The app shows the Groep page, so I pay from the new groep until I switch.
+            $this->kiesBetaalbron($gebruiker, $evenement, 'groep');
 
             return $groep;
         });

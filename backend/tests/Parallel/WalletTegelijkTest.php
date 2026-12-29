@@ -7,6 +7,7 @@ use App\Models\Gebruiker;
 use App\Models\Kaart;
 use App\Models\MuntOverdracht;
 use App\Models\ProductCategorie;
+use App\Models\Transactie;
 use App\Services\Mobiel\MuntOverdrachtService;
 use App\Services\Mobiel\TerminalService;
 
@@ -84,6 +85,32 @@ class WalletTegelijkTest extends ParallelTestCase
         $this->assertSame([], $resultaat['fouten']);
         $this->assertSaldo(100 - 4 * 3, $anna, $evenement);
         $this->assertSaldo(100, $bram, $evenement);
+    }
+
+    public function test_terminals_betalen_dezelfde_bestelling_terug(): void
+    {
+        foreach ([true, false] as $vangnet) {
+            $evenement = $this->evenement();
+            $klant = $this->deelnemer($evenement, munten: 100);
+            $terminal = Gebruiker::factory()->create();
+            $afrekenen = $this->afrekenen($evenement, $klant, 8);
+            $afrekenen();
+            $verkoop = Transactie::where('gebruiker_id', $klant->id)->where('type', 'uitgave')->sole();
+
+            // Ten times the same refund, while the klant also orders elsewhere.
+            $resultaat = $this->tegelijk([
+                ...array_fill(0, 10, fn () => app(TerminalService::class)->terugbetalen($evenement, $terminal, $verkoop->id)['transactie']['id']),
+                ...array_fill(0, 4, $afrekenen),
+            ], $vangnet);
+
+            $this->assertCount(5, $resultaat['gelukt']);
+            $this->assertCount(9, $resultaat['fouten']);
+            foreach ($resultaat['fouten'] as $fout) {
+                $this->assertStringContainsString('al terugbetaald', $fout);
+            }
+            $this->assertSame(1, Transactie::where('terugbetaling_van', $verkoop->id)->count());
+            $this->assertSaldo(100 - 4 * 8, $klant, $evenement);
+        }
     }
 
     /** A sale of one product of this prijs, paid with the kaart of $klant. */

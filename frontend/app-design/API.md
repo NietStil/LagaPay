@@ -27,8 +27,8 @@ Tickets kopen is still a **test betaling**: booked straight away without a payme
 - **Persoonlijke activiteit**: `transacties` with `gebruiker_id = me`, `evenement_id = X`, `groep_id IS NULL`.
 - **Groepsactiviteit**: `transacties` with `groep_id = G` (any member).
 - **Mijn groep** in an evenement: the first groep (lowest id) of `evenement_id = X` that I'm a member of (`gebruiker_groep`). A user is in at most one groep per evenement (creating or joining one through the app).
-- **Transactie types** and sign: `opwaardering` (+), `ticket` (+), `uitgave` (−), `terugstorting` (−), `overdracht_uit` (−, munten I shared), `overdracht_in` (+, munten shared with me). Unknown types are treated as + . Stored `hoeveelheid` has the same sign (MariaDB refuses a wrong one), so the saldo of a wallet is the sum of its transacties.
-  Labels: `opwaardering` → "Opwaardering", `ticket` → "Ticket: inbegrepen munten", `uitgave` → "Uitgave", `terugstorting` → "Terugstorting", `overdracht_uit` → "Munten gedeeld", `overdracht_in` → "Munten ontvangen", other → ucfirst(type).
+- **Transactie types** and sign: `opwaardering` (+), `ticket` (+), `uitgave` (−), `terugstorting` (−), `overdracht_uit` (−, munten I shared), `overdracht_in` (+, munten shared with me), `terugbetaling` (+, a terminal sale paid back; `terugbetaling_van` = the sale, unique, and `geboekt_door` = the account whose terminal did it). Unknown types are treated as + . Stored `hoeveelheid` has the same sign (MariaDB refuses a wrong one), so the saldo of a wallet is the sum of its transacties.
+  Labels: `opwaardering` → "Opwaardering", `ticket` → "Ticket: inbegrepen munten", `uitgave` → "Uitgave", `terugstorting` → "Terugstorting", `overdracht_uit` → "Munten gedeeld", `overdracht_in` → "Munten ontvangen", `terugbetaling` → "Terugbetaling", other → ucfirst(type).
 - **Munten gekocht** per groep lid: SUM(hoeveelheid) of that member's transacties in the groep with type `opwaardering` or `ticket`.
 - **Aandeel** per groep lid: groep saldo split proportional to munten gekocht, rounded with the largest-remainder method so the shares add up to the saldo exactly. If nobody bought anything, every aandeel is 0.
   Ties on the remainder go to the higher munten gekocht, then to the lower gebruiker id (so every lid sees the same split).
@@ -193,9 +193,9 @@ GroepDetail = {
 ```
 
 `PUT /evenementen/{id}/betaalbron` `{ soort: 'persoonlijk' | 'groep' }` → `{ betaalbron: number | null }`
-Called by the app when I switch between the Persoonlijk and Groep pages (overzicht and kaarten). Stores
+Called by the app when I switch between the Persoonlijk and Groep pages. Stores
 `gebruiker_evenement.betaalbron`: my groep's id for `groep`, null for `persoonlijk` (also null when I'm not in a groep).
-It records which saldo I pay from at this evenement, for card payments later (not used for payments yet). Per evenement;
+It is the wallet my kaart pays from at a terminal (also dev-afrekenen). Creating or joining a groep sets it to that groep too. Per evenement;
 deleting the groep sets it back to null. 422 invalid `soort`.
 
 `POST /evenementen/{id}/groepen` `{ naam }` → 201 `{ groep: GroepDetail }`

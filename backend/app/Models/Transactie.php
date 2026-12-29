@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Transactie extends Model
 {
@@ -20,6 +21,8 @@ class Transactie extends Model
         'evenement_id',
         'groep_id',
         'opwaardering_id',
+        'terugbetaling_van',
+        'geboekt_door',
         'hoeveelheid',
         'type',
         'created_at',
@@ -57,6 +60,12 @@ class Transactie extends Model
     public function producten(): HasMany
     {
         return $this->hasMany(TransactieProduct::class, 'transactie');
+    }
+
+    /** The transactie that paid this sale back, if there is one. */
+    public function terugbetaling(): HasOne
+    {
+        return $this->hasOne(Transactie::class, 'terugbetaling_van');
     }
 
     public function munten(): HasMany

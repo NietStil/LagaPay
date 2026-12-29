@@ -328,6 +328,8 @@ export interface TerminalVerkoop {
   groep: { id: number; naam: string } | null;
   totaal: number;
   datum: string;
+  /** When the whole order was paid back, otherwise null. */
+  terugbetaald_op: string | null;
   producten: { naam: string; aantal: number; prijs: number | null }[];
 }
 

@@ -23,6 +23,9 @@ use Illuminate\Support\Facades\DB;
  * every product of the sale as a transactie_producten row.
  */
 class TerminalService {
+    /** What verkoop() shows of a sale. */
+    protected const VERKOOP_RELATIES = ['gebruiker', 'groep', 'producten.productModel', 'terugbetaling'];
+
     public function __construct(
         protected Weergave $weergave,
         protected ToegangService $toegang,
@@ -200,15 +203,62 @@ class TerminalService {
             }
 
             return [
-                'transactie' => $this->verkoop($transactie->load(['gebruiker', 'groep', 'producten.productModel'])),
+                'transactie' => $this->verkoop($transactie->load(self::VERKOOP_RELATIES)),
                 'saldo'      => $saldo - $totaal,
             ];
         }, attempts: 3);
     }
 
+    /**
+     * Pays a whole sale back, because the order went wrong: a new transactie (terugbetaling) puts the munten back on
+     * the wallet that paid, also when the klant chose another betaalbron since. The sale itself never changes.
+     * $terminal is the account that does it, kept in geboekt_door.
+     *
+     * @throws TerminalFout evenement gesloten (403), not a sale of this evenement (404), already paid back (409)
+     */
+    public function terugbetalen(Evenement $evenement, Gebruiker $terminal, int $transactieId): array {
+        if (! $evenement->open) {
+            throw new TerminalFout('Dit evenement is gesloten.', 403);
+        }
+
+        // Read before the transaction: inside it, MariaDB wants the locks before any normal read. Safe, because a sale
+        // never changes.
+        $verkoop = Transactie::with(['gebruiker', 'groep'])
+            ->where('evenement_id', $evenement->id)
+            ->where('type', 'uitgave')
+            ->whereHas('producten')
+            ->find($transactieId);
+
+        if (! $verkoop) {
+            throw new TerminalFout('Bestelling niet gevonden.', 404);
+        }
+
+        return DB::transaction(function () use ($evenement, $terminal, $verkoop) {
+            // First the sale, so two terminals can't both pay it back, then the wallet.
+            Transactie::lockForUpdate()->findOrFail($verkoop->id);
+            $this->portemonnee->vergrendel($verkoop->gebruiker, $evenement, $verkoop->groep);
+
+            if ($verkoop->terugbetaling()->exists()) {
+                throw new TerminalFout('Deze bestelling is al terugbetaald.', 409);
+            }
+
+            $this->portemonnee->boek(
+                $verkoop->gebruiker,
+                $evenement,
+                $verkoop->groep,
+                'terugbetaling',
+                abs($verkoop->hoeveelheid),
+                terugbetalingVan: $verkoop->id,
+                geboektDoor: $terminal->id,
+            );
+
+            return ['transactie' => $this->verkoop($verkoop->load(self::VERKOOP_RELATIES))];
+        }, attempts: 3);
+    }
+
     /** Terminal Transacties: the sales (uitgaven with producten) of this evenement, newest first. */
     public function transacties(Evenement $evenement): array {
-        return Transactie::with(['gebruiker', 'groep', 'producten.productModel'])
+        return Transactie::with(self::VERKOOP_RELATIES)
             ->where('evenement_id', $evenement->id)
             ->where('type', 'uitgave')
             ->whereHas('producten')
@@ -220,7 +270,7 @@ class TerminalService {
             ->all();
     }
 
-    /** Expects gebruiker, groep and producten.productModel to be loaded. */
+    /** Expects VERKOOP_RELATIES to be loaded. */
     protected function verkoop(Transactie $transactie): array {
         $gebruiker = $transactie->gebruiker;
 
@@ -230,6 +280,8 @@ class TerminalService {
             'groep'     => $this->weergave->groepKort($transactie->groep),
             'totaal'    => abs((int) $transactie->hoeveelheid),
             'datum'     => $this->weergave->datum($transactie->created_at),
+            // Set when the sale was paid back (see terugbetalen).
+            'terugbetaald_op' => $this->weergave->datum($transactie->terugbetaling?->created_at),
             'producten' => $transactie->producten->map(fn (TransactieProduct $regel) => [
                 'naam'   => $regel->productModel?->naam ?? 'Verwijderd product',
                 'aantal' => (int) $regel->aantal,

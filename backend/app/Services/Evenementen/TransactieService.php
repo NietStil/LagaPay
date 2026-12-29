@@ -115,6 +115,7 @@ class TransactieService {
             'overdracht_uit' => 'gedeeld',
             'overdracht_in' => 'ontvangen',
             'terugstorting' => 'teruggestort',
+            'terugbetaling' => 'teruggekregen',
             default => 'uitgegeven',
         };
     }

@@ -97,6 +97,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // Development only (config lagapay.is_local), otherwise 404.
         Route::post('/dev-afrekenen', [TerminalController::class, 'devAfrekenen'])->name('terminals.dev-afrekenen');
         Route::get('/transacties', [TerminalController::class, 'transacties'])->name('terminals.transacties');
+        Route::post('/transacties/{transactie}/terugbetalen', [TerminalController::class, 'terugbetalen'])->whereNumber('transactie')->name('terminals.terugbetalen');
         Route::post('/tickets/scan', [TerminalController::class, 'scan'])->name('terminals.tickets.scan');
     });
 

@@ -117,6 +117,14 @@ class TerminalController extends Controller
         ]);
     }
 
+    /** Pays a whole sale back to the wallet that paid it → { transactie } (with terugbetaald_op). */
+    public function terugbetalen(Request $request, int $id, int $transactie): JsonResponse
+    {
+        $evenement = $request->attributes->get('evenement');
+
+        return $this->reken(fn () => $this->terminalService->terugbetalen($evenement, $request->user(), $transactie));
+    }
+
     /** Scan tab: a ticket QR code of this evenement at the entrance, like POST /tickets/scan. */
     public function scan(Request $request): JsonResponse
     {

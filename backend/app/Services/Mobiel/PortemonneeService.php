@@ -56,19 +56,23 @@ class PortemonneeService {
         string $type,
         int $munten,
         ?int $opwaarderingId = null,
+        ?int $terugbetalingVan = null,
+        ?int $geboektDoor = null,
     ): Transactie {
         $munten = $this->weergave->bedrag($type, $munten);
 
-        return DB::transaction(function () use ($gebruiker, $evenement, $groep, $type, $munten, $opwaarderingId) {
+        return DB::transaction(function () use ($gebruiker, $evenement, $groep, $type, $munten, $opwaarderingId, $terugbetalingVan, $geboektDoor) {
             $wallet = $this->vergrendel($gebruiker, $evenement, $groep);
 
             $transactie = Transactie::create([
-                'gebruiker_id'    => $gebruiker->id,
-                'evenement_id'    => $evenement->id,
-                'groep_id'        => $groep?->id,
-                'opwaardering_id' => $opwaarderingId,
-                'hoeveelheid'     => $munten,
-                'type'            => $type,
+                'gebruiker_id'      => $gebruiker->id,
+                'evenement_id'      => $evenement->id,
+                'groep_id'          => $groep?->id,
+                'opwaardering_id'   => $opwaarderingId,
+                'terugbetaling_van' => $terugbetalingVan,
+                'geboekt_door'      => $geboektDoor,
+                'hoeveelheid'       => $munten,
+                'type'              => $type,
             ]);
 
             $wallet->update([
