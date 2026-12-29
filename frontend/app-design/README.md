@@ -221,7 +221,7 @@ These were my choices and are not decided yet.
 - Join links: `/e/{evenement code}` and `/g/{groep code}` (app routes `e/[code]` and `g/[code]`, QR scanner on screen 4).
 
 ### Still needed
-- **Mollie**: create payment and redirect, webhook that updates the status, return to the app. Used by Opwaarderen (14),
+- **Mollie** (done for Opwaarderen (14)): create payment and redirect, webhook that updates the status, return to the app. Also for
   Tickets kopen (13) and terugstorten (7, 8). These buttons now show "Nog niet beschikbaar".
 - **Bankkaart** in Profiel: comes with Mollie (customers and mandates). Never store full card numbers.
 - **NFC**: Betalen (15), and scanning a kaart on Kaart koppelen (10, 12). Only "Gebruik mijn permanente kaart" works now.

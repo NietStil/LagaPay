@@ -1,4 +1,4 @@
-.PHONY: help tools setup start stop restart expo up wait-db open down migrate fresh test front front-web
+.PHONY: help tools setup start stop restart expo up wait-db open down migrate fresh test test-parallel front front-web
 
 COMPOSE  = cd backend && docker compose
 APP      = docker exec laravel-app
@@ -6,7 +6,7 @@ SESSION  = lagapay
 # OPEN=0 starts without opening browser tabs (restart uses it: the tabs from the first start are still there).
 OPEN    ?= 1
 EXPO_WEB = $(if $(filter 1,$(OPEN)),--web,)
-TEST_ENV = -e APP_ENV=testing -e SESSION_DRIVER=array -e CACHE_STORE=array \
+TEST_ENV = -e APP_ENV=testing -e SESSION_DRIVER=array -e CACHE_STORE=array -e LOG_CHANNEL=null \
            -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e DB_URL=
 
 help:
@@ -22,6 +22,7 @@ help:
 	@echo "make migrate    - run new migrations"
 	@echo "make fresh      - empty the database and fill it with seed data"
 	@echo "make test       - run the backend tests"
+	@echo "make test-parallel - run the tests with simultaneous payments (own database lagapay_test)"
 	@echo "make front      - start Expo in this terminal"
 	@echo "make front-web  - start Expo on web"
 
@@ -101,6 +102,11 @@ fresh:
 
 test:
 	docker exec $(TEST_ENV) laravel-app php artisan test
+
+# These need real row locks, so MariaDB: in a database of their own, next to yours.
+test-parallel:
+	@docker exec mariadb-db sh -c 'mariadb -uroot -p"$$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS lagapay_test; GRANT ALL ON lagapay_test.* TO $$MYSQL_USER"'
+	docker exec $(TEST_ENV) -e DB_CONNECTION=mysql -e DB_DATABASE=lagapay_test laravel-app php artisan test --testsuite=Parallel
 
 front:
 	cd frontend && npx expo start

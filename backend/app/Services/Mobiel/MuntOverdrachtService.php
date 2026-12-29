@@ -5,7 +5,6 @@ namespace App\Services\Mobiel;
 use App\Models\Evenement;
 use App\Models\Gebruiker;
 use App\Models\Link;
-use App\Models\Munt;
 use App\Models\MuntOverdracht;
 use App\Services\Mobiel\Exceptions\MuntOverdrachtFout;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -37,26 +36,32 @@ class MuntOverdrachtService {
             throw new MuntOverdrachtFout('Dit evenement is gesloten.', 422, ['reden' => 'gesloten']);
         }
 
-        if ($hoeveelheid > $this->beschikbaar($ik->id, $evenement->id)) {
-            throw new MuntOverdrachtFout('Je hebt niet genoeg munten.', 422, ['reden' => 'niet_genoeg']);
-        }
+        return DB::transaction(function () use ($ik, $evenement, $hoeveelheid) {
+            // Locked before checking what is left, so two links (or a link and a payment at the bar) made at the same
+            // time can't both use the same munten.
+            $this->portemonnee->vergrendel($ik, $evenement, null);
 
-        // Only the hash of the code is stored: the link below is the only time it exists in plain text (it goes in the message).
-        [$link, $code] = Link::geheim(Link::MUNTEN, 20, MuntOverdracht::GELDIG_MINUTEN);
+            if ($hoeveelheid > $this->beschikbaar($ik->id, $evenement->id)) {
+                throw new MuntOverdrachtFout('Je hebt niet genoeg munten.', 422, ['reden' => 'niet_genoeg']);
+            }
 
-        $overdracht = MuntOverdracht::create([
-            'link_id'          => $link->id,
-            'evenement_id'     => $evenement->id,
-            'van_gebruiker_id' => $ik->id,
-            'hoeveelheid'      => $hoeveelheid,
-        ]);
+            // Only the hash of the code is stored: the link below is the only time it exists in plain text (it goes in the message).
+            [$link, $code] = Link::geheim(Link::MUNTEN, 20, MuntOverdracht::GELDIG_MINUTEN);
 
-        return [
-            'link'           => Link::url(Link::MUNTEN, $code),
-            'hoeveelheid'    => $overdracht->hoeveelheid,
-            'verloopt_op'    => $this->weergave->datum($link->verloopt_op),
-            'geldig_minuten' => MuntOverdracht::GELDIG_MINUTEN,
-        ];
+            $overdracht = MuntOverdracht::create([
+                'link_id'          => $link->id,
+                'evenement_id'     => $evenement->id,
+                'van_gebruiker_id' => $ik->id,
+                'hoeveelheid'      => $hoeveelheid,
+            ]);
+
+            return [
+                'link'           => Link::url(Link::MUNTEN, $code),
+                'hoeveelheid'    => $overdracht->hoeveelheid,
+                'verloopt_op'    => $this->weergave->datum($link->verloopt_op),
+                'geldig_minuten' => MuntOverdracht::GELDIG_MINUTEN,
+            ];
+        }, attempts: 3);
     }
 
     /** My persoonlijke saldo minus the munten reserved in my active links: what I can spend or share. */
@@ -77,7 +82,16 @@ class MuntOverdrachtService {
         $evenement = $overdracht->evenement;
         $gever = $overdracht->van;
 
-        $resultaat = DB::transaction(function () use ($ik, $overdracht, $evenement, $gever) {
+        // Checked before locking, so a link that can't be claimed doesn't lock (or make) any wallet.
+        $status = $gever ? $this->status($ik, $overdracht, $link, $evenement) : 'niet_genoeg';
+
+        $resultaat = $status !== 'beschikbaar' ? $status : DB::transaction(function () use ($ik, $overdracht, $evenement, $gever) {
+            // Both wallets are locked, so a payment at the bar can't spend the same munten meanwhile. Before any normal
+            // read: MariaDB refuses to lock a row that changed after this transaction's first read. Lowest id first:
+            // when two friends share with each other at once, they don't wait for each other forever.
+            $wallets = collect([$gever, $ik])->sortBy('id')
+                ->mapWithKeys(fn (Gebruiker $van) => [$van->id => $this->portemonnee->vergrendel($van, $evenement, null)]);
+
             // Locked and read again, so two friends opening the link at once can't both get the munten.
             $vergrendeld = MuntOverdracht::lockForUpdate()->findOrFail($overdracht->id);
             $link = Link::lockForUpdate()->findOrFail($vergrendeld->link_id);
@@ -87,16 +101,7 @@ class MuntOverdrachtService {
                 return $status;
             }
 
-            // The giver's wallet is locked too, so a payment at the bar can't spend the same munten meanwhile.
-            $saldo = (int) Munt::query()
-                ->where('gebruiker_id', $vergrendeld->van_gebruiker_id)
-                ->where('evenement_id', $evenement->id)
-                ->whereNull('groep_id')
-                ->lockForUpdate()
-                ->get()
-                ->sum('hoeveelheid');
-
-            if (! $gever || $saldo < $vergrendeld->hoeveelheid) {
+            if ($wallets[$gever->id]->hoeveelheid < $vergrendeld->hoeveelheid) {
                 return 'niet_genoeg';
             }
 
@@ -111,7 +116,7 @@ class MuntOverdrachtService {
             $link->update(['gebruikt_op' => now()]);
 
             return 'ontvangen';
-        });
+        }, attempts: 3);
 
         $fout = fn (string $melding, int $status) => new MuntOverdrachtFout($melding, $status, ['reden' => $resultaat, 'evenement_id' => $evenement->id]);
 

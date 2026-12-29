@@ -5,61 +5,16 @@ namespace App\Services\Mobiel;
 use App\Models\Evenement;
 use App\Models\Gebruiker;
 use App\Models\GekochtTicket;
-use App\Models\Opwaardering;
 use App\Models\Ticket;
 use App\Services\Mobiel\Exceptions\TicketsUitverkocht;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 /**
- * Opwaarderen and tickets kopen WITHOUT a real payment (test betalingen), until Mollie is built: everything is
- * booked straight away. Only works while config('lagapay.is_local') is on.
+ * Tickets kopen WITHOUT a real payment (test betaling), until that goes through Mollie too: booked straight away.
+ * Only works while config('lagapay.is_local') is on.
  */
 class BetaalService {
-    public function __construct(
-        protected ToegangService $toegang,
-        protected EvenementOverzichtService $overzicht,
-        protected GroepService $groepen,
-        protected PortemonneeService $portemonnee,
-    ) {}
-
-    /**
-     * Adds munten to my persoonlijk saldo or my groep's saldo, as a paid opwaardering. Returns the new saldo.
-     *
-     * @throws \DomainException test betalingen off, evenement gesloten
-     * @throws ValidationException voor = groep while I'm not in a groep
-     */
-    public function opwaarderen(Gebruiker $gebruiker, Evenement $evenement, int $munten, string $voor): int {
-        $this->testBetalingenAan();
-
-        if (! $evenement->open) {
-            throw new \DomainException('Dit evenement is gesloten.');
-        }
-
-        $groep = $voor === 'groep' ? $this->toegang->mijnGroep($gebruiker->id, $evenement->id) : null;
-
-        if ($voor === 'groep' && ! $groep) {
-            throw ValidationException::withMessages(['voor' => 'Je zit niet in een groep van dit evenement.']);
-        }
-
-        return DB::transaction(function () use ($gebruiker, $evenement, $munten, $groep) {
-            $opwaardering = Opwaardering::create([
-                'mollie_id'    => 'test_' . Str::uuid(),
-                'status'       => 'paid',
-                'amount'       => $this->bedrag($evenement, $munten),
-                'method'       => 'test',
-                'gebruiker_id' => $gebruiker->id,
-                'evenement_id' => $evenement->id,
-            ]);
-
-            $this->portemonnee->boek($gebruiker, $evenement, $groep, 'opwaardering', $munten, $opwaardering->id);
-
-            return $groep ? $this->groepen->saldo($groep->id) : $this->overzicht->saldo($gebruiker->id, $evenement->id);
-        });
-    }
-
     /**
      * Buys several tickets in one go. $bestelling is [ticket id => ['aantal' => n]]. Every ticket is its own row with
      * its own QR code (a link to give it to a friend is made when the holder shares it). The included munten go to the holder when
@@ -114,13 +69,6 @@ class BetaalService {
 
             // The included munten are credited when each ticket is scanned (TicketMuntenService), not now.
         });
-    }
-
-    /** munten × munt_prijs in euros, as a decimal string ("30.00"); calculated in cents. */
-    protected function bedrag(Evenement $evenement, int $munten): string {
-        $centen = (int) round((float) $evenement->munt_prijs * 100) * $munten;
-
-        return number_format($centen / 100, 2, '.', '');
     }
 
     protected function testBetalingenAan(): void {

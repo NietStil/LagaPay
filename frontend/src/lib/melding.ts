@@ -71,15 +71,15 @@ export function bevestig(
 }
 
 /**
- * For actions that need Mollie or NFC (opwaarderen, afrekenen, terugstorten, betalen, kaart scannen).
+ * For actions that need Mollie or NFC and aren't built yet (terugstorten).
  * Those are out of scope for now; this tells the user they're coming later.
  *
- * @param onderwerp What the user tried, e.g. "Opwaarderen", "Afrekenen", "Terugstorten".
+ * @param onderwerp What the user tried, e.g. "Terugstorten".
  */
 export function nietBeschikbaar(onderwerp = 'Deze functie'): void {
   meld(
     'Nog niet beschikbaar',
-    `${onderwerp} kan nog niet in de app. Betalen via Mollie en betalen of kaarten koppelen met NFC komen in een volgende versie van LagaPay.`,
+    `${onderwerp} kan nog niet in de app. Dat komt in een volgende versie van LagaPay.`,
   );
 }
 

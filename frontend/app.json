@@ -56,6 +56,11 @@
               "scheme": "https",
               "host": "lagapay.nl",
               "pathPrefix": "/k/"
+            },
+            {
+              "scheme": "https",
+              "host": "lagapay.nl",
+              "pathPrefix": "/betaald/"
             }
           ],
           "category": [

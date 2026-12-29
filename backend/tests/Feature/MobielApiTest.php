@@ -581,52 +581,6 @@ class MobielApiTest extends TestCase
         $this->assertSame(0, Groep::where('evenement_id', $gesloten->id)->count());
     }
 
-    public function test_opwaarderen_zonder_betaling(): void
-    {
-        $ik = $this->inloggen();
-        $evenement = $this->evenement(['munt_prijs' => 1.10]);
-        $this->deelnemer($ik, $evenement);
-        $url = $this->url("/evenementen/{$evenement->id}/opwaarderen");
-
-        // Off unless test betalingen are switched on (only APP_ENV=local by default).
-        config(['lagapay.is_local' => false]);
-        $this->postJson($url, ['munten' => 5, 'voor' => 'persoonlijk'])
-            ->assertForbidden()
-            ->assertExactJson(['message' => 'Betalen is nog niet beschikbaar.']);
-        config(['lagapay.is_local' => true]);
-
-        $this->postJson($url, ['munten' => 0, 'voor' => 'persoonlijk'])->assertUnprocessable()->assertJsonValidationErrors('munten');
-        $this->postJson($url, ['munten' => 501, 'voor' => 'persoonlijk'])->assertUnprocessable()->assertJsonValidationErrors('munten');
-        $this->postJson($url, ['munten' => 5, 'voor' => 'iedereen'])->assertUnprocessable()->assertJsonValidationErrors('voor');
-        $this->postJson($url, ['munten' => 5, 'voor' => 'groep'])->assertUnprocessable()->assertJsonValidationErrors('voor');
-
-        // Persoonlijk: on top of what's there (also older rows), with a paid test opwaardering of munten × munt_prijs.
-        $this->munten($ik, $evenement, 4);
-        $this->postJson($url, ['munten' => 3, 'voor' => 'persoonlijk'])->assertOk()->assertExactJson(['saldo' => 7]);
-        $this->postJson($url, ['munten' => 20, 'voor' => 'persoonlijk'])->assertOk()->assertExactJson(['saldo' => 27]);
-        $this->assertDatabaseHas('opwaarderingen', ['gebruiker_id' => $ik->id, 'evenement_id' => $evenement->id, 'amount' => '3.30', 'status' => 'paid', 'method' => 'test']);
-        $this->assertDatabaseHas('opwaarderingen', ['gebruiker_id' => $ik->id, 'amount' => '22.00']);
-        $this->assertSame(2, DB::table('opwaarderingen')->where('mollie_id', 'like', 'test_%')->count());
-        $this->getJson($this->url("/evenementen/{$evenement->id}"))
-            ->assertJsonPath('saldo', 27)
-            ->assertJsonPath('activiteit.0.type', 'opwaardering')
-            ->assertJsonPath('activiteit.0.bedrag', 20);
-
-        // Groep: the groep's saldo, and it counts as munten gekocht for me.
-        $groep = Groep::factory()->create(['evenement_id' => $evenement->id]);
-        $this->lidVan($ik, $groep);
-        $this->munten($ik, $evenement, 10, $groep);
-        $this->postJson($url, ['munten' => 5, 'voor' => 'groep'])->assertOk()->assertExactJson(['saldo' => 15]);
-        $this->getJson($this->url("/evenementen/{$evenement->id}/groep"))
-            ->assertJsonPath('groep.saldo', 15)
-            ->assertJsonPath('groep.leden.0.munten_gekocht', 5)
-            ->assertJsonPath('groep.activiteit.0.gebruiker.id', $ik->id);
-        $this->getJson($this->url("/evenementen/{$evenement->id}"))->assertJsonPath('saldo', 27);
-
-        $evenement->update(['open' => false]);
-        $this->postJson($url, ['munten' => 5, 'voor' => 'persoonlijk'])->assertForbidden();
-    }
-
     public function test_tickets_kopen_zonder_betaling(): void
     {
         config(['lagapay.is_local' => true]);
@@ -668,7 +622,7 @@ class MobielApiTest extends TestCase
         // Not a deelnemer yet: no munten so far. The scan at the entrance makes me one and credits the included
         // munten of the scanned Dagticket only (10, not 3 × 10); opwaarderen only works from then on.
         $this->assertSame(0, DB::table('munten')->where('gebruiker_id', $ik->id)->count());
-        $this->postJson($this->url("/evenementen/{$evenement->id}/opwaarderen"), ['munten' => 5, 'voor' => 'persoonlijk'])->assertNotFound();
+        $this->postJson($this->url("/evenementen/{$evenement->id}/opwaarderingen"), ['munten' => 5, 'voor' => 'persoonlijk'])->assertNotFound();
         $this->postJson($this->url("/evenementen/{$evenement->id}/deelnemen"))->assertForbidden()->assertJsonPath('reden', 'niet_gescand');
         $dagtickets = DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->where('ticket_id', $dag->id)->orderBy('id')->pluck('id');
         $this->devScan($evenement, $dagtickets[0])->assertOk();
@@ -1421,14 +1375,14 @@ class MobielApiTest extends TestCase
         ]);
     }
 
+    /** Adds munten to the wallet: the gebruiker's persoonlijke one, or the groep's. */
     private function munten(Gebruiker $gebruiker, Evenement $evenement, int $hoeveelheid, ?Groep $groep = null): void
     {
-        Munt::factory()->create([
-            'gebruiker_id' => $gebruiker->id,
+        Munt::firstOrCreate([
+            'gebruiker_id' => $groep ? null : $gebruiker->id,
             'evenement_id' => $evenement->id,
             'groep_id'     => $groep?->id,
-            'hoeveelheid'  => $hoeveelheid,
-        ]);
+        ], ['hoeveelheid' => 0])->increment('hoeveelheid', $hoeveelheid);
     }
 
     /** A persoonlijke kaart (no $evenement), or a tijdelijke kaart linked to $evenement. */

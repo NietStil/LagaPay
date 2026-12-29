@@ -4,6 +4,7 @@
 // first get the tickets screen; scanning your ticket at the entrance makes you a deelnemer (opening the link
 // then opens the evenement). Rules: app-design/API.md, "Deelname".
 
+import { onthoudGroepTab } from '@/components/lagapay/segmented-tabs';
 import { accepteerTicketUitnodiging, bekijkEvenement, joinEvenement, joinGroep } from '@/lib/api/lagapay';
 import type { DeelnameWeigering } from '@/lib/api/types';
 
@@ -47,6 +48,7 @@ export async function claimTicketLink(code: string): Promise<LinkBestemming> {
 export async function openGroepLink(code: string): Promise<LinkBestemming> {
   try {
     const { evenement_id } = await joinGroep(code);
+    onthoudGroepTab(evenement_id);
     return { evenementId: evenement_id, naarTickets: false };
   } catch (err: any) {
     const weigering: Partial<DeelnameWeigering> | undefined = err?.response?.data;

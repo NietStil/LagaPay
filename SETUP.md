@@ -133,6 +133,7 @@ Tip: zet in Docker Desktop *Settings → General → Start Docker Desktop when y
 | `make migrate` | Nieuwe migraties uitvoeren |
 | `make fresh` | Database **leegmaken** en opnieuw vullen met testdata |
 | `make test` | De backend-tests draaien |
+| `make test-parallel` | De tests met gelijktijdige betalingen draaien (eigen database `lagapay_test`) |
 | `make front` | Expo starten in je huidige terminal |
 | `make front-web` | Expo starten voor de web-versie |
 

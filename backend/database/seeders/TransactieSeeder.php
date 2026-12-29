@@ -2,181 +2,100 @@
 
 namespace Database\Seeders;
 
+use App\Enums\OpwaarderingStatus;
 use App\Models\Evenement;
 use App\Models\Gebruiker;
-use App\Models\Munt;
+use App\Models\Groep;
 use App\Models\Opwaardering;
 use App\Models\Ticket;
-use App\Models\Transactie;
+use App\Services\Mobiel\PortemonneeService;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
+/**
+ * Transacties for the seeded gebruikers. Every one is booked with PortemonneeService, like in the app, so each
+ * wallet's saldo is the sum of its transacties.
+ */
 class TransactieSeeder extends Seeder
 {
+    /** @var array<string, int> saldo per wallet so far, so an uitgave never takes it below 0 */
+    private array $saldi = [];
+
+    public function __construct(
+        private PortemonneeService $portemonnee,
+    ) {}
+
     public function run(): void
     {
-        // 1. Loop door elke gebruiker voor reguliere transacties per evenement
-        Gebruiker::all()->each(function ($gebruiker) {
+        DB::transaction(function () {
+            // 1. 5 transacties per evenement for every deelnemer, from their groep's wallet when they have one
+            foreach (Gebruiker::with('evenementen')->get() as $gebruiker) {
+                foreach ($gebruiker->evenementen as $evenement) {
+                    $groep = $this->groep($gebruiker, $evenement);
 
-            // Haal de evenementen op waarvoor deze gebruiker een ticket heeft
-            $evenementenIds = $gebruiker->evenementen()->pluck('evenementen.id');
-
-            if ($evenementenIds->isEmpty()) {
-                return;
-            }
-
-            foreach ($evenementenIds as $eventId) {
-                $transactions = collect();
-
-                // Maak 5 transacties per evenement voor deze gebruiker
-                for ($i = 0; $i < 5; $i++) {
-                    // Kies willekeurig of het een opwaardering of uitgave is
-                    $type = fake()->randomElement(['opwaardering', 'uitgave']);
-                    $hoeveelheid = fake()->numberBetween(5, 50);
-
-                    // Timestamp van vandaag
-                    $randomTodayTimestamp = fake()->dateTimeBetween('today 00:00:00', 'now');
-
-                    // Maak de transactie aan
-                    $transactie = Transactie::create([
-                        'gebruiker_id' => $gebruiker->id,
-                        'evenement_id' => $eventId,
-                        'groep_id'     => $gebruiker->groepen()->inRandomOrder()->first()?->id ?? null,
-                        'hoeveelheid'  => $hoeveelheid,
-                        'type'         => $type,
-                        'created_at'   => $randomTodayTimestamp,
-                        'updated_at'   => $randomTodayTimestamp,
-                    ]);
-
-                    $transactions->push($transactie);
-
-                    // Als het type 'opwaardering' is, voeg dit dan toe aan de opwaarderingen tabel
-                    if ($type === 'opwaardering') {
-                        Opwaardering::create([
-                            'mollie_id'    => 'tr_' . fake()->regexify('[A-Za-z0-9_-]{10}'),
-                            'status'       => 'paid',
-                            'amount'       => $hoeveelheid,
-                            'method'       => fake()->randomElement(['ideal', 'creditcard', 'bancontact']),
-                            'gebruiker_id' => $gebruiker->id,
-                            'evenement_id' => $eventId,
-                            'created_at'   => $randomTodayTimestamp,
-                            'updated_at'   => $randomTodayTimestamp,
-                        ]);
+                    for ($i = 0; $i < 5; $i++) {
+                        $this->transactie($gebruiker, $evenement, $groep);
                     }
                 }
-
-                // Bereken de munten: som van opwaarderingen - som van uitgaven
-                $totaalOpwaarderingen = $transactions->where('type', 'opwaardering')->sum('hoeveelheid');
-                $totaalUitgaven = $transactions->where('type', 'uitgave')->sum('hoeveelheid');
-                $saldo = $totaalOpwaarderingen - $totaalUitgaven;
-
-                // Sla dit op in de munt tabel
-                Munt::updateOrCreate(
-                    [
-                        'gebruiker_id' => $gebruiker->id,
-                        'evenement_id' => $eventId,
-                    ],
-                    [
-                        'groep_id' => $gebruiker->groepen()->inRandomOrder()->first()?->id ?? null,
-                        'hoeveelheid' => max(0, $saldo), // Zorgt ervoor dat het saldo niet onder 0 duikt
-                        'laatste_transactie' => null,
-                    ]
-                );
             }
-        });
 
-        // 2. Maak 200 individuele transacties zonder groep (groep_id is null) voor evenementen van deelnemers
-        $gebruikersMetTickets = Gebruiker::whereHas('evenementen')->get();
+            // 2. 200 losse persoonlijke transacties
+            $deelnemers = Gebruiker::whereHas('evenementen')->with('evenementen')->get();
 
-        if ($gebruikersMetTickets->isNotEmpty()) {
-            for ($i = 0; $i < 200; $i++) {
-                $gebruiker = $gebruikersMetTickets->random();
-                $evenementenIds = $gebruiker->evenementen()->pluck('evenementen.id');
-
-                if ($evenementenIds->isEmpty()) {
-                    continue;
-                }
-
-                $eventId = $evenementenIds->random();
-                $type = fake()->randomElement(['opwaardering', 'uitgave']);
-                $hoeveelheid = fake()->numberBetween(5, 50);
-                $randomTodayTimestamp = fake()->dateTimeBetween('today 00:00:00', 'now');
-
-                Transactie::create([
-                    'gebruiker_id' => $gebruiker->id,
-                    'evenement_id' => $eventId,
-                    'groep_id'     => null,
-                    'hoeveelheid'  => $hoeveelheid,
-                    'type'         => $type,
-                    'created_at'   => $randomTodayTimestamp,
-                    'updated_at'   => $randomTodayTimestamp,
-                ]);
-
-                if ($type === 'opwaardering') {
-                    Opwaardering::create([
-                        'mollie_id'    => 'tr_' . fake()->regexify('[A-Za-z0-9_-]{10}'),
-                        'status'       => 'paid',
-                        'amount'       => $hoeveelheid,
-                        'method'       => fake()->randomElement(['ideal', 'creditcard', 'bancontact']),
-                        'gebruiker_id' => $gebruiker->id,
-                        'evenement_id' => $eventId,
-                        'created_at'   => $randomTodayTimestamp,
-                        'updated_at'   => $randomTodayTimestamp,
-                    ]);
-                }
+            for ($i = 0; $i < 200 && $deelnemers->isNotEmpty(); $i++) {
+                $gebruiker = $deelnemers->random();
+                $this->transactie($gebruiker, $gebruiker->evenementen->random(), null);
             }
-        }
 
-        // 3. Geef elke gebruiker die aanwezig is op een evenement van de admin-gebruiker ~10 transacties
-        $admin = Gebruiker::where('email', 'admin@example.com')->orWhere('rol', 'admin')->first();
+            // 3. About 10 for everyone with a ticket for an evenement of the admin, half of them from the groep's wallet
+            $admin = Gebruiker::where('rol', 'admin')->first();
 
-        if ($admin) {
-            $adminEvenementen = Evenement::where('gebruiker', $admin->id)->get();
-
-            foreach ($adminEvenementen as $evenement) {
+            foreach (Evenement::where('gebruiker', $admin?->id)->get() as $evenement) {
                 $ticketIds = Ticket::where('evenement_id', $evenement->id)->pluck('id');
 
-                $deelnemers = Gebruiker::whereHas('tickets', function ($q) use ($ticketIds) {
-                    $q->whereIn('ticket_id', $ticketIds);
-                })->get();
+                foreach (Gebruiker::whereHas('tickets', fn ($query) => $query->whereIn('ticket_id', $ticketIds))->get() as $gebruiker) {
+                    $groep = $this->groep($gebruiker, $evenement);
 
-                foreach ($deelnemers as $deelnemer) {
-                    $aantalTransacties = rand(9, 11); // Ongeveer 10 transacties per deelnemer
-
-                    for ($j = 0; $j < $aantalTransacties; $j++) {
-                        $type = fake()->randomElement(['opwaardering', 'uitgave']);
-                        $hoeveelheid = fake()->numberBetween(5, 50);
-                        $randomTodayTimestamp = fake()->dateTimeBetween('today 00:00:00', 'now');
-
-                        $groepId = $deelnemer->groepen()
-                            ->where('evenement_id', $evenement->id)
-                            ->inRandomOrder()
-                            ->first()?->id ?? null;
-
-                        Transactie::create([
-                            'gebruiker_id' => $deelnemer->id,
-                            'evenement_id' => $evenement->id,
-                            'groep_id'     => fake()->boolean(50) ? $groepId : null,
-                            'hoeveelheid'  => $hoeveelheid,
-                            'type'         => $type,
-                            'created_at'   => $randomTodayTimestamp,
-                            'updated_at'   => $randomTodayTimestamp,
-                        ]);
-
-                        if ($type === 'opwaardering') {
-                            Opwaardering::create([
-                                'mollie_id'    => 'tr_' . fake()->regexify('[A-Za-z0-9_-]{10}'),
-                                'status'       => 'paid',
-                                'amount'       => $hoeveelheid,
-                                'method'       => fake()->randomElement(['ideal', 'creditcard', 'bancontact']),
-                                'gebruiker_id' => $deelnemer->id,
-                                'evenement_id' => $evenement->id,
-                                'created_at'   => $randomTodayTimestamp,
-                                'updated_at'   => $randomTodayTimestamp,
-                            ]);
-                        }
+                    for ($i = rand(9, 11); $i > 0; $i--) {
+                        $this->transactie($gebruiker, $evenement, fake()->boolean() ? $groep : null);
                     }
                 }
             }
-        }
+        });
+    }
+
+    /** One random opwaardering or uitgave of today. An uitgave the wallet can't pay becomes an opwaardering. */
+    private function transactie(Gebruiker $gebruiker, Evenement $evenement, ?Groep $groep): void
+    {
+        $wallet = $groep ? "groep {$groep->id}" : "gebruiker {$gebruiker->id} evenement {$evenement->id}";
+        $saldo = $this->saldi[$wallet] ?? 0;
+        $munten = fake()->numberBetween(5, 50);
+        $isUitgave = fake()->boolean() && $saldo >= $munten;
+        $datum = fake()->dateTimeBetween('today 00:00:00', 'now');
+
+        $opwaardering = $isUitgave ? null : Opwaardering::create([
+            'mollie_id'        => 'tr_' . fake()->unique()->regexify('[A-Za-z0-9]{10}'),
+            'status'           => OpwaarderingStatus::Paid,
+            'bijgeschreven_op' => $datum,
+            'amount'           => round($munten * $evenement->munt_prijs, 2),
+            'munten'           => $munten,
+            'method'           => fake()->randomElement(['ideal', 'creditcard', 'bancontact']),
+            'gebruiker_id'     => $gebruiker->id,
+            'evenement_id'     => $evenement->id,
+            'groep_id'         => $groep?->id,
+            'created_at'       => $datum,
+            'updated_at'       => $datum,
+        ]);
+
+        $transactie = $this->portemonnee->boek($gebruiker, $evenement, $groep, $isUitgave ? 'uitgave' : 'opwaardering', $munten, $opwaardering?->id);
+        $transactie->update(['created_at' => $datum, 'updated_at' => $datum]);
+
+        $this->saldi[$wallet] = $saldo + $transactie->hoeveelheid;
+    }
+
+    /** The gebruiker's groep of this evenement (the first one, like the app), or null. */
+    private function groep(Gebruiker $gebruiker, Evenement $evenement): ?Groep
+    {
+        return $gebruiker->groepen()->where('evenement_id', $evenement->id)->orderBy('groepen.id')->first();
     }
 }

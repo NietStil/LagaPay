@@ -36,6 +36,13 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
+    'mollie' => [
+        // test_... or live_... (Mollie dashboard > Developers > API keys). Empty = no payments.
+        'key' => env('MOLLIE_KEY'),
+        // Public address that Mollie calls when a payment changes. Not localhost: use a tunnel like ngrok, or leave empty.
+        'webhook_url' => env('MOLLIE_WEBHOOK_URL'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

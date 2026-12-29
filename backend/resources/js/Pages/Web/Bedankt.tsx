@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apparaat, type Apparaat } from '../../Components/Web/appLink';
 import WebLayout from '../../Components/Web/WebLayout';
 
 interface BedanktProps {
@@ -9,15 +10,6 @@ interface BedanktProps {
     /** lagapay://e/{code}: opens this evenement in the app. */
     appLink: string;
     androidPackage: string;
-}
-
-type Apparaat = 'android' | 'ios' | 'anders';
-
-function apparaat(): Apparaat {
-    const ua = navigator.userAgent;
-    if (/Android/i.test(ua)) return 'android';
-    if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
-    return 'anders';
 }
 
 /**

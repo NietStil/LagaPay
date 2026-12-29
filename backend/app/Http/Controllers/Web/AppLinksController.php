@@ -7,7 +7,7 @@ use Illuminate\Http\JsonResponse;
 
 /**
  * The two files phones download to check that lagapay.nl trusts the app, so a tap on https://lagapay.nl/e/{code}
- * (and /g/, /t/, /m/, /k/) opens the app instead of the website (Universal Links on iOS, App Links on Android).
+ * (and /g/, /t/, /m/, /k/, /betaald/) opens the app instead of the website (Universal Links on iOS, App Links on Android).
  * Built from config/lagapay.php, so each environment can have its own app IDs; 404 until they are set.
  *
  * Only /e/{code} itself goes to the app: /e/{code}/tickets (buying) is a website page.
@@ -16,7 +16,7 @@ use Illuminate\Http\JsonResponse;
 class AppLinksController extends Controller
 {
     /** The paths the app opens, besides /e/{code}. */
-    private const APP_PADEN = ['/g/*', '/t/*', '/m/*', '/k/*'];
+    private const APP_PADEN = ['/g/*', '/t/*', '/m/*', '/k/*', '/betaald/*'];
 
     /** GET /.well-known/apple-app-site-association */
     public function apple(): JsonResponse

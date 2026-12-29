@@ -66,6 +66,8 @@ class EvenementService {
                 ->update(['laatste_transactie' => null]);
 
             $evenement->munten()->delete();
+            // Terugbetalingen point to the sale they paid back, so they go first.
+            $evenement->transacties()->whereNotNull('terugbetaling_van')->delete();
             $evenement->transacties()->delete();
             $evenement->opwaarderingen()->delete();
 
