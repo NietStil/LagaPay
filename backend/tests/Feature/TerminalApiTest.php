@@ -42,7 +42,7 @@ class TerminalApiTest extends TestCase
         $organisator = Gebruiker::factory()->create();
         $evenement = app(EvenementService::class)->createEvenement($organisator->id, [
             'naam' => 'Feest', 'start_datum' => now(), 'eind_datum' => now()->addDay(), 'telefoon_betaling' => true,
-            'munten_terugstorten' => false, 'heeft_tickets' => false, 'munt_prijs' => 2,
+            'munten_terugstorten' => false, 'munt_prijs' => 2,
         ]);
 
         $this->assertSame(15, strlen($evenement->terminal_code));

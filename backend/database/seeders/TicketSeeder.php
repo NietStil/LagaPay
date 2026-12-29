@@ -6,6 +6,7 @@ use App\Models\Evenement;
 use App\Models\Gebruiker;
 use App\Models\Ticket;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
 
 class TicketSeeder extends Seeder
 {
@@ -66,8 +67,7 @@ class TicketSeeder extends Seeder
             $selectedTickets = $pickSpacedTickets($allTickets, $numberOfTicketsToBuy);
 
             if ($selectedTickets->isNotEmpty()) {
-                $gebruiker->tickets()->syncWithoutDetaching($selectedTickets->pluck('id'));
-                $gebruiker->evenementen()->syncWithoutDetaching($selectedTickets->pluck('evenement_id')->unique());
+                $this->geefTickets($gebruiker, $selectedTickets);
             }
         });
 
@@ -78,8 +78,7 @@ class TicketSeeder extends Seeder
             $adminTickets = $pickSpacedTickets($allTickets, 3);
 
             if ($adminTickets->isNotEmpty()) {
-                $admin->tickets()->syncWithoutDetaching($adminTickets->pluck('id'));
-                $admin->evenementen()->syncWithoutDetaching($adminTickets->pluck('evenement_id')->unique());
+                $this->geefTickets($admin, $adminTickets);
             }
         }
 
@@ -94,5 +93,21 @@ class TicketSeeder extends Seeder
         $gratis->deelnemers()->syncWithoutDetaching(
             $gebruikers->random(min(20, $gebruikers->count()))->pluck('id')
         );
+    }
+
+    /**
+     * Gives these tickets. All but the last (when there are more) were scanned at the entrance, which makes the holder
+     * a deelnemer; the last one can still be scanned. The included munten count as paid out.
+     */
+    private function geefTickets(Gebruiker $gebruiker, Collection $tickets): void
+    {
+        $gescand = $tickets->count() > 1 ? $tickets->slice(0, -1) : $tickets;
+
+        $gebruiker->tickets()->syncWithoutDetaching($tickets->pluck('id'));
+        $gebruiker->tickets()->newPivotStatement()
+            ->where('gebruiker_id', $gebruiker->id)
+            ->whereIn('ticket_id', $gescand->pluck('id'))
+            ->update(['gebruikt' => true, 'gebruikt_op' => now(), 'munten_uitgekeerd' => true]);
+        $gebruiker->evenementen()->syncWithoutDetaching($gescand->pluck('evenement_id')->unique());
     }
 }

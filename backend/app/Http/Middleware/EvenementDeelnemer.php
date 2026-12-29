@@ -23,7 +23,7 @@ class EvenementDeelnemer
     public function handle(Request $request, Closure $next): Response
     {
         $evenement = $request->user()
-            ? $this->toegang->appEvenement($request->user(), (int) $request->route('id'))
+            ? $this->toegang->deelnemerEvenement($request->user(), (int) $request->route('id'))
             : null;
 
         if (! $evenement) {

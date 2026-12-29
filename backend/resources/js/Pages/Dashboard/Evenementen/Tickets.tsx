@@ -105,7 +105,7 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
                         </div>
                         <h3 className="text-lg font-bold text-ocean-tekst">Geen tickets gevonden</h3>
                         <p className="text-sm text-ocean-zacht max-w-md mx-auto">
-                            Er zijn nog geen ticket types ingesteld voor dit evenement.
+                            Zonder tickets kan iedereen met de link meedoen. Zodra je een ticket type maakt, heeft iedereen die daarna nog wil meedoen een gescand ticket nodig. Wie al meedoet, houdt toegang.
                         </p>
                     </div>
                 ) : (

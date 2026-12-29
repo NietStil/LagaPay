@@ -9,11 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class TicketService {
     public function addTicket($evenementId, array $data) {
-        $evenement = Evenement::findOrFail($evenementId);
-
-        if (! $evenement->heeft_tickets) {
-            throw new \DomainException('Tickets zijn niet ingeschakeld voor dit evenement.');
-        }
+        Evenement::findOrFail($evenementId);
 
         return Ticket::create([
             'evenement_id' => $evenementId,

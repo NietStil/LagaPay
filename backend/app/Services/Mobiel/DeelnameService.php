@@ -135,8 +135,8 @@ class DeelnameService {
             ->exists();
 
         return [
-            // With tickets, being on the deelnemerslijst only counts once my ticket was scanned.
-            'is_deelnemer' => $geblokkeerd !== null && ! $geblokkeerd && (! $evenement->heeft_tickets || $gescand),
+            // On the deelnemerslijst and not blocked, also when the evenement got tickets after I joined.
+            'is_deelnemer' => $geblokkeerd !== null && ! $geblokkeerd,
             'geblokkeerd'  => (bool) $geblokkeerd,
             'heeft_ticket' => DB::table('gebruiker_ticket')
                 ->join('tickets', 'tickets.id', '=', 'gebruiker_ticket.ticket_id')

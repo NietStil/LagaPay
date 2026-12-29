@@ -79,14 +79,12 @@ export default function EvenementenLayout({ evenement, groepen, deelnemers, groe
                 soort="terminals"
             />,
         },
-        ...(evenement.heeft_tickets
-            ? [{
-                id: 'tickets',
-                label: 'Tickets',
-                component: <Tickets evenement={evenement}
-                />,
-            }]
-            : []),
+        {
+            id: 'tickets',
+            label: 'Tickets',
+            component: <Tickets evenement={evenement}
+            />,
+        },
         {
             id: 'producten',
             label: 'Producten',

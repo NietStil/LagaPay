@@ -11,6 +11,7 @@ use App\Models\Link;
 use App\Models\Munt;
 use App\Models\Ticket;
 use App\Models\Transactie;
+use App\Services\Evenementen\DeelnemersService;
 use App\Services\Evenementen\EvenementService;
 use App\Services\Evenementen\TicketService;
 use App\Services\Mobiel\GroepService;
@@ -73,14 +74,15 @@ class MobielApiTest extends TestCase
     {
         $ik = $this->inloggen();
         $evenement = $this->evenement(['open' => true, 'heeft_tickets' => true]);
-        $this->deelnemer($ik, $evenement);
         $ticket = Ticket::create(['evenement_id' => $evenement->id, 'naam' => 'Dag', 'prijs' => 10]);
-        $ik->tickets()->attach($ticket->id);
+        $this->koop($ik, $ticket);
 
         $this->getJson($this->url('/evenementen'))->assertOk()->assertJsonCount(0, 'evenementen');
         $this->getJson($this->url("/evenementen/{$evenement->id}"))->assertNotFound();
 
-        DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->update(['gebruikt' => true]);
+        // The scan at the entrance puts me on the deelnemerslijst.
+        config(['lagapay.is_local' => true]);
+        $this->devScan($evenement, DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->value('id'))->assertOk();
 
         $this->getJson($this->url('/evenementen'))->assertOk()->assertJsonCount(1, 'evenementen');
         $this->getJson($this->url("/evenementen/{$evenement->id}"))->assertOk();
@@ -335,6 +337,59 @@ class MobielApiTest extends TestCase
         $blokGroep = Groep::factory()->create(['evenement_id' => $geblokkeerd->id, 'code' => 'BLOK']);
         $this->postJson($this->url('/groepen/join'), ['code' => 'BLOK'])->assertForbidden();
         $this->assertDatabaseMissing('gebruiker_groep', ['gebruiker_id' => $ik->id, 'groep_id' => $blokGroep->id]);
+    }
+
+    public function test_tickets_gelden_zodra_er_een_ticket_is(): void
+    {
+        $organisator = Gebruiker::factory()->create();
+        $evenement = app(EvenementService::class)->createEvenement($organisator->id, [
+            'naam' => 'Feest', 'start_datum' => now(), 'eind_datum' => now()->addDay(), 'telefoon_betaling' => false,
+            'munten_terugstorten' => false, 'munt_prijs' => 2,
+        ]);
+        $join = fn () => $this->postJson($this->url('/evenementen/join'), ['code' => $evenement->code]);
+
+        // No tickets: joining with the link is enough.
+        $vroeg = $this->inloggen();
+        $join()->assertOk();
+        $overzicht = $this->url("/evenementen/{$evenement->id}");
+        $this->getJson($overzicht)->assertOk()->assertJsonPath('evenement.heeft_tickets', false);
+
+        // From the first ticket on, a scanned ticket is needed, but who already joined stays in.
+        $service = app(TicketService::class);
+        $dag = $service->addTicket($evenement->id, ['naam' => 'Dag']);
+        $weekend = $service->addTicket($evenement->id, ['naam' => 'Weekend']);
+        $this->getJson($overzicht)->assertOk()->assertJsonPath('evenement.heeft_tickets', true);
+        $this->getJson($this->url('/evenementen'))->assertJsonPath('evenementen.0.id', $evenement->id);
+        $join()->assertOk();
+        // Also on the Tickets tab, with a ticket that isn't scanned.
+        $vroeg->tickets()->attach($dag->id);
+        $this->getJson($this->url('/tickets'))->assertOk()->assertJsonPath('gekocht.0.evenement.is_deelnemer', true);
+        $vroeg->tickets()->detach($dag->id);
+
+        // New: needs a scanned ticket. Being blocked and unblocked without ever joining (a terminal) is no way in.
+        $deelnemers = app(DeelnemersService::class);
+        $nieuw = $this->inloggen();
+        $join()->assertForbidden()->assertJsonPath('reden', 'ticket_nodig');
+        $deelnemers->deelnemerVerwijderen($evenement->id, $nieuw->id);
+        $join()->assertForbidden()->assertJsonPath('reden', 'geblokkeerd');
+        $deelnemers->deelnemerDeblokkeren($evenement->id, $nieuw->id);
+        $this->getJson($overzicht)->assertNotFound();
+        $join()->assertForbidden()->assertJsonPath('reden', 'ticket_nodig');
+
+        // Blocking still works for who was in early, and unblocking lets them back in.
+        Sanctum::actingAs($vroeg);
+        $deelnemers->deelnemerVerwijderen($evenement->id, $vroeg->id);
+        $this->getJson($overzicht)->assertNotFound();
+        $join()->assertForbidden()->assertJsonPath('reden', 'geblokkeerd');
+        $deelnemers->deelnemerDeblokkeren($evenement->id, $vroeg->id);
+        $this->getJson($overzicht)->assertOk();
+        Sanctum::actingAs($nieuw);
+
+        // One left: still tickets. None left: open for everyone again.
+        $service->removeTicket($dag->id);
+        $join()->assertForbidden();
+        $service->removeTicket($weekend->id);
+        $join()->assertOk();
     }
 
     public function test_evenement_met_tickets_eerst_tickets_dan_scan(): void
@@ -640,8 +695,7 @@ class MobielApiTest extends TestCase
 
         $zonderVerkoop = $this->evenement(['heeft_tickets' => false]);
         $this->deelnemer($ik, $zonderVerkoop);
-        $verboden = $this->ticket($zonderVerkoop, 5);
-        $this->postJson($this->url("/evenementen/{$zonderVerkoop->id}/tickets/kopen"), ['tickets' => [['id' => $verboden->id, 'aantal' => 1]]])
+        $this->postJson($this->url("/evenementen/{$zonderVerkoop->id}/tickets/kopen"), ['tickets' => [['id' => $dag->id, 'aantal' => 1]]])
             ->assertForbidden()
             ->assertExactJson(['message' => 'Dit evenement heeft geen tickets.']);
     }

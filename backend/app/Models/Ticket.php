@@ -22,6 +22,20 @@ class Ticket extends Model
         'capaciteit',
     ];
 
+    /**
+     * Keeps evenementen.heeft_tickets right: on from the first ticket type, off again when the last one is deleted.
+     * Without tickets everyone with the link can join; with tickets you need a scanned one. Who already joined is on
+     * the deelnemerslijst and stays in.
+     */
+    protected static function booted(): void
+    {
+        $bijwerken = fn (Ticket $ticket) => Evenement::whereKey($ticket->evenement_id)
+            ->update(['heeft_tickets' => static::where('evenement_id', $ticket->evenement_id)->exists()]);
+
+        static::created($bijwerken);
+        static::deleted($bijwerken);
+    }
+
     protected function casts(): array
     {
         return [

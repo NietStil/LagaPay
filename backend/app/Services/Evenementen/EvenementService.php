@@ -36,7 +36,8 @@ class EvenementService {
             'eind_datum'          => $data['eind_datum'],
             'telefoon_betaling'   => $data['telefoon_betaling'],
             'munten_terugstorten' => $data['munten_terugstorten'],
-            'heeft_tickets'       => $data['heeft_tickets'],
+            // Turned on by its first ticket (Ticket::booted).
+            'heeft_tickets'       => false,
             'munt_prijs'          => $data['munt_prijs'],
             // The join link and the terminal code (links) are made by Evenement's creating hook.
         ]);

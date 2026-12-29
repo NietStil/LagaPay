@@ -22,11 +22,11 @@ class EvenementOverzichtService {
     ) {}
 
     /**
-     * My non-blocked evenementen (with tickets: only once scanned) with my persoonlijk saldo, my groep and its saldo,
+     * My non-blocked evenementen with my persoonlijk saldo, my groep and its saldo,
      * and which of the two I pay from (betaalbron, like in overzicht). Open first, then start_datum descending.
      */
     public function evenementen(Gebruiker $gebruiker): array {
-        $evenementen = $this->toegang->zonderOngescand($gebruiker->evenementen(), $gebruiker->id)
+        $evenementen = $gebruiker->evenementen()
             ->wherePivot('geblokkeerd', false)
             ->withSum(['munten as saldo' => fn (Builder $query) => $this->persoonlijkeMunten($query, $gebruiker->id)], 'hoeveelheid')
             ->orderByDesc('evenementen.open')

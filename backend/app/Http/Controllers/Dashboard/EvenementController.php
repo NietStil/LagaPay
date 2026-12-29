@@ -32,7 +32,6 @@ class EvenementController extends Controller {
             'eind_datum'          => 'required|date|after_or_equal:start_datum',
             'telefoon_betaling'   => 'required|boolean',
             'munten_terugstorten' => 'required|boolean',
-            'heeft_tickets'       => 'required|boolean',
             'munt_prijs'          => 'required|numeric|min:0|max:99999999.99',
         ]);
 

@@ -68,6 +68,8 @@ Tickets kopen is still a **test betaling**: booked straight away without a payme
   and scanning one ticket doesn't pay out the holder's other tickets. A holder who isn't a deelnemer when scanned (gesloten,
   blocked) gets the munten if they join later. Tickets bought before this existed count as paid out (to the buyer): a friend who
   gets one doesn't get its munten again.
+- **`heeft_tickets`** isn't a setting: it is true as soon as the evenement has a ticket type, and false again when the last one is deleted (`Ticket::booted`).
+  Deelnemers who joined before the first ticket type keep their access without a ticket: being on the deelnemerslijst (not blocked) is enough.
 - **Deelname** (who may become deelnemer): the evenement is open and I'm not blocked. With `heeft_tickets` one of my tickets must
   have been scanned at the entrance (`gebruiker_ticket.gebruikt`); the start date doesn't matter. The scan (`POST /tickets/scan`) makes the
   holder a deelnemer right away, so for evenementen with tickets that is the way in, and only then can I opwaarderen (buy munten).

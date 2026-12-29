@@ -48,8 +48,7 @@ class TicketOverzichtService {
                         'start_datum'  => $this->weergave->datum($evenement->start_datum),
                         'eind_datum'   => $this->weergave->datum($evenement->eind_datum),
                         'open'         => (bool) $evenement->open,
-                        'is_deelnemer' => $deelnemerVan->has($evenement->id)
-                            && (! $evenement->heeft_tickets || $perEvenement->contains('gebruikt', true)),
+                        'is_deelnemer' => $deelnemerVan->has($evenement->id),
                     ],
                     'status'          => $evenement->open ? 'geldig' : 'verlopen',
                     'aantal'          => $perEvenement->count(),

@@ -124,10 +124,14 @@ class DeelnemersService {
     }
 
     public function deelnemerDeblokkeren($evenementId, $gebruikerId) {
-        DB::table('gebruiker_evenement')
+        $rij = DB::table('gebruiker_evenement')
             ->where('gebruiker_id', $gebruikerId)
-            ->where('evenement_id', $evenementId)
-            ->update(['geblokkeerd' => false, 'updated_at' => now()]);
+            ->where('evenement_id', $evenementId);
+
+        // No created_at: never joined, only blocked (e.g. a terminal, see deelnemerVerwijderen). Without the block
+        // there is nothing left; keeping the row would make them a deelnemer, also without a ticket.
+        $rij->clone()->whereNull('created_at')->delete();
+        $rij->update(['geblokkeerd' => false, 'updated_at' => now()]);
     }
 
     /** Deactivates the deelnemer's kaart at this evenement only (a persoonlijke kaart keeps working elsewhere). */

@@ -157,7 +157,6 @@ export default function Evenementen({ evenementen = [] }: Props) {
         eind_datum: '',
         telefoon_betaling: false,
         munten_terugstorten: false,
-        heeft_tickets: false,
         munt_prijs: '',
     });
 
@@ -346,32 +345,25 @@ export default function Evenementen({ evenementen = [] }: Props) {
                             {form.errors.munt_prijs && <p className="text-xs text-rose-300">{form.errors.munt_prijs}</p>}
                         </div>
 
-                        <label className="flex items-center gap-2 text-sm text-ocean-tekst">
+                        <label className="flex items-center gap-2 text-sm text-ocean-zacht cursor-not-allowed">
                             <input
                                 type="checkbox"
                                 checked={form.data.telefoon_betaling}
-                                onChange={(e) => form.setData('telefoon_betaling', e.target.checked)}
+                                disabled
+                                readOnly
                                 className="accent-ocean-accent"
                             />
-                            Telefoon betaling
+                            Telefoon betaling (nog niet beschikbaar)
                         </label>
-                        <label className="flex items-center gap-2 text-sm text-ocean-tekst">
+                        <label className="flex items-center gap-2 text-sm text-ocean-zacht cursor-not-allowed">
                             <input
                                 type="checkbox"
                                 checked={form.data.munten_terugstorten}
-                                onChange={(e) => form.setData('munten_terugstorten', e.target.checked)}
+                                disabled
+                                readOnly
                                 className="accent-ocean-accent"
                             />
-                            Munten terugstorten
-                        </label>
-                        <label className="flex items-center gap-2 text-sm text-ocean-tekst">
-                            <input
-                                type="checkbox"
-                                checked={form.data.heeft_tickets}
-                                onChange={(e) => form.setData('heeft_tickets', e.target.checked)}
-                                className="accent-ocean-accent"
-                            />
-                            Tickets
+                            Munten terugstorten (nog niet beschikbaar)
                         </label>
 
                         {(form.errors as Record<string, string>).error && (

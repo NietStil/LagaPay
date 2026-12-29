@@ -152,6 +152,6 @@ class MuntOverdrachtService {
             return 'gesloten';
         }
 
-        return $this->toegang->appEvenement($ik, $evenement->id) ? 'beschikbaar' : 'geen_toegang';
+        return $this->toegang->deelnemerEvenement($ik, $evenement->id) ? 'beschikbaar' : 'geen_toegang';
     }
 }
