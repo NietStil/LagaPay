@@ -137,7 +137,7 @@ class TerminalApiTest extends TestCase
         $url = $this->url("/terminals/{$evenement->id}/afrekenen");
         $bestelling = ['kaart_uid' => 'AA11', 'producten' => [['id' => $pils->id, 'aantal' => 2], ['id' => $cola->id, 'aantal' => 1]]];
 
-        $this->postJson($url, ['kaart_uid' => 'ONBEKEND'] + $bestelling)->assertNotFound();
+        $this->postJson($url, ['kaart_uid' => 'ONBEKEND'] + $bestelling)->assertNotFound()->assertJsonPath('message', 'Kaart niet gevonden, probeer opnieuw.');
         $this->postJson($url, ['producten' => [['id' => 9999, 'aantal' => 1]]] + $bestelling)->assertNotFound();
         // A product of another evenement.
         $this->postJson($url, ['producten' => [['id' => $ander->id, 'aantal' => 1]]] + $bestelling)->assertNotFound();
@@ -187,7 +187,7 @@ class TerminalApiTest extends TestCase
         // 4 munten: more than the 3 that aren't shared.
         $bestel(2)
             ->assertUnprocessable()
-            ->assertJsonPath('message', 'Niet genoeg munten: 7 van de 10 munten zijn gedeeld en kunnen pas weer worden uitgegeven als de link verloopt (na 10 minuten). Beschikbaar: 3, de bestelling kost 4.');
+            ->assertJsonPath('message', 'Niet genoeg munten.');
         $this->assertSame(0, DB::table('transactie_producten')->count());
 
         $bestel(1)->assertOk()->assertJsonPath('saldo', 8);
@@ -236,7 +236,7 @@ class TerminalApiTest extends TestCase
         $groep->gebruikers()->detach($klant->id);
         $this->postJson($url, $bestelling)
             ->assertStatus(422)
-            ->assertJsonPath('message', 'Niet genoeg munten: het saldo is 2, de bestelling kost 3.');
+            ->assertJsonPath('message', 'Niet genoeg munten.');
     }
 
     public function test_permanente_kaart_vervangt_tijdelijke_en_deactiveren_geldt_per_evenement(): void
@@ -306,13 +306,23 @@ class TerminalApiTest extends TestCase
             ->assertJsonPath('message', 'Je bent geen deelnemer van dit evenement, dus er is niets afgeschreven.');
         $this->assertDatabaseCount('transacties', 0);
 
-        // Deelnemer with Persoonlijk selected: my persoonlijk wallet pays, also without munten (below 0).
+        // Deelnemer without (enough) munten: refused, so the saldo never goes below 0.
         $this->deelnemer($ik, $evenement);
+        $this->postJson($url, $bestelling)
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Niet genoeg munten.');
+        $wallet = Munt::factory()->create(['gebruiker_id' => $ik->id, 'evenement_id' => $evenement->id, 'groep_id' => null, 'hoeveelheid' => 5]);
+        $this->postJson($url, $bestelling)->assertUnprocessable();
+        $this->assertDatabaseCount('transacties', 0);
+        $this->assertSame(5, (int) $wallet->refresh()->hoeveelheid);
+
+        // Exactly enough, with Persoonlijk selected: my persoonlijk wallet pays.
+        $wallet->update(['hoeveelheid' => 6]);
         $this->postJson($url, $bestelling)
             ->assertOk()
             ->assertJsonPath('transactie.totaal', 6)
             ->assertJsonPath('transactie.groep', null)
-            ->assertJsonPath('saldo', -6);
+            ->assertJsonPath('saldo', 0);
         $this->assertDatabaseHas('transacties', ['gebruiker_id' => $ik->id, 'groep_id' => null, 'type' => 'uitgave', 'hoeveelheid' => -6]);
 
         // Groep selected: my groep's wallet pays.

@@ -67,7 +67,7 @@ class TerminalController extends Controller
 
     /**
      * Development only (config lagapay.is_local, otherwise 404): { producten } → like afrekenen, paid by the
-     * logged-in account (from its betaalbron); the saldo isn't checked (see TerminalService::devAfrekenen).
+     * logged-in account (from its betaalbron), see TerminalService::devAfrekenen.
      */
     public function devAfrekenen(Request $request): JsonResponse
     {

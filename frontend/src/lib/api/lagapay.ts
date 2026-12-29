@@ -269,7 +269,7 @@ export async function afrekenen(
 
 /**
  * Development only (backend lagapay.is_local): afrekenen as if my own kaart was scanned, from my selected
- * Persoonlijk or Groep wallet. The saldo isn't checked; nothing is booked (403) when I'm not a deelnemer.
+ * Persoonlijk or Groep wallet. Nothing is booked when I'm not a deelnemer (403) or the saldo is too low (422).
  */
 export async function devAfrekenen(
   evenementId: number | string,

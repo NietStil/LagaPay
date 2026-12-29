@@ -146,13 +146,13 @@ class TerminalService {
     }
 
     /**
-     * Development only (config lagapay.is_local): books the sale as if the logged-in account scanned its own kaart,
-     * without looking at the saldo (it may go below 0). It pays from its betaalbron, like a real scan: the groep's
-     * wallet when Groep is selected, otherwise the persoonlijk wallet. Nothing is booked when the account isn't a
+     * Development only (config lagapay.is_local): books the sale as if the logged-in account scanned its own kaart.
+     * It pays from its betaalbron, like a real scan: the groep's wallet when Groep is selected, otherwise the
+     * persoonlijk wallet, and only when the saldo is enough. Nothing is booked when the account isn't a
      * (non-blocked) deelnemer of this evenement.
      *
      * @throws ModelNotFoundException a product that isn't of this evenement
-     * @throws TerminalFout evenement gesloten, or the account isn't a deelnemer (403)
+     * @throws TerminalFout evenement gesloten, or the account isn't a deelnemer (403), saldo te laag (422)
      */
     public function devAfrekenen(Evenement $evenement, Gebruiker $gebruiker, array $bestelling): array {
         if (! $evenement->open) {
@@ -167,7 +167,7 @@ class TerminalService {
 
         $groep = $this->toegang->betaalGroep($gebruiker->id, $evenement->id);
 
-        return $this->boekVerkoop($evenement, $bestelling, $totaal, $gebruiker, $groep, saldoControleren: false);
+        return $this->boekVerkoop($evenement, $bestelling, $totaal, $gebruiker, $groep);
     }
 
     /** The uitgave on the wallet plus one transactie_producten row per product, in one database transaction. */
@@ -177,25 +177,16 @@ class TerminalService {
         int $totaal,
         Gebruiker $gebruiker,
         ?Groep $groep,
-        bool $saldoControleren = true,
     ): array {
-        return DB::transaction(function () use ($evenement, $bestelling, $totaal, $gebruiker, $groep, $saldoControleren) {
+        return DB::transaction(function () use ($evenement, $bestelling, $totaal, $gebruiker, $groep) {
             // Locked before the saldo is checked, so two terminals can't both spend the same munten.
             $saldo = $this->portemonnee->vergrendel($gebruiker, $evenement, $groep)->hoeveelheid;
-
-            if ($saldoControleren && $saldo < $totaal) {
-                throw new TerminalFout("Niet genoeg munten: het saldo is {$saldo}, de bestelling kost {$totaal}.", 422);
-            }
 
             // Persoonlijke munten in an active munten link (shared, not claimed yet, under 10 minutes) can't be spent.
             $gereserveerd = $groep ? 0 : MuntOverdracht::gereserveerd($gebruiker->id, $evenement->id);
 
-            if ($saldoControleren && $gereserveerd > 0 && $saldo - $gereserveerd < $totaal) {
-                $vrij = max(0, $saldo - $gereserveerd);
-                throw new TerminalFout(
-                    "Niet genoeg munten: {$gereserveerd} van de {$saldo} munten zijn gedeeld en kunnen pas weer worden uitgegeven als de link verloopt (na 10 minuten). Beschikbaar: {$vrij}, de bestelling kost {$totaal}.",
-                    422,
-                );
+            if ($saldo - $gereserveerd < $totaal) {
+                throw new TerminalFout('Niet genoeg munten.', 422);
             }
 
             $transactie = $this->portemonnee->boek($gebruiker, $evenement, $groep, 'uitgave', $totaal);
@@ -259,7 +250,7 @@ class TerminalService {
         $kaartIds = Kaart::where('uid', $kaartUid)->pluck('id');
 
         if ($kaartIds->isEmpty()) {
-            throw new TerminalFout('Deze kaart is onbekend.', 404);
+            throw new TerminalFout('Kaart niet gevonden, probeer opnieuw.', 404);
         }
 
         $koppeling = KaartKoppeling::with('gebruiker')
@@ -269,7 +260,7 @@ class TerminalService {
             ->first();
 
         if (! $koppeling) {
-            throw new TerminalFout('Deze kaart is niet gekoppeld aan dit evenement.', 404);
+            throw new TerminalFout('Kaart niet gevonden, probeer opnieuw.', 404);
         }
 
         if (! $koppeling->actief) {
