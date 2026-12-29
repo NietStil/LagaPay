@@ -7,7 +7,6 @@ use App\Models\Gebruiker;
 use App\Models\Groep;
 use App\Models\Kaart;
 use App\Models\KaartKoppeling;
-use App\Models\Munt;
 use App\Models\MuntOverdracht;
 use App\Models\Product;
 use App\Models\ProductCategorie;
@@ -24,6 +23,9 @@ use Illuminate\Support\Facades\DB;
  * every product of the sale as a transactie_producten row.
  */
 class TerminalService {
+    /** What verkoop() shows of a sale. */
+    protected const VERKOOP_RELATIES = ['gebruiker', 'groep', 'producten.productModel', 'terugbetaling'];
+
     public function __construct(
         protected Weergave $weergave,
         protected ToegangService $toegang,
@@ -147,13 +149,13 @@ class TerminalService {
     }
 
     /**
-     * Development only (config lagapay.is_local): books the sale as if the logged-in account scanned its own kaart,
-     * without looking at the saldo (it may go below 0). It pays from its betaalbron, like a real scan: the groep's
-     * wallet when Groep is selected, otherwise the persoonlijk wallet. Nothing is booked when the account isn't a
+     * Development only (config lagapay.is_local): books the sale as if the logged-in account scanned its own kaart.
+     * It pays from its betaalbron, like a real scan: the groep's wallet when Groep is selected, otherwise the
+     * persoonlijk wallet, and only when the saldo is enough. Nothing is booked when the account isn't a
      * (non-blocked) deelnemer of this evenement.
      *
      * @throws ModelNotFoundException a product that isn't of this evenement
-     * @throws TerminalFout evenement gesloten, or the account isn't a deelnemer (403)
+     * @throws TerminalFout evenement gesloten, or the account isn't a deelnemer (403), saldo te laag (422)
      */
     public function devAfrekenen(Evenement $evenement, Gebruiker $gebruiker, array $bestelling): array {
         if (! $evenement->open) {
@@ -168,7 +170,7 @@ class TerminalService {
 
         $groep = $this->toegang->betaalGroep($gebruiker->id, $evenement->id);
 
-        return $this->boekVerkoop($evenement, $bestelling, $totaal, $gebruiker, $groep, saldoControleren: false);
+        return $this->boekVerkoop($evenement, $bestelling, $totaal, $gebruiker, $groep);
     }
 
     /** The uitgave on the wallet plus one transactie_producten row per product, in one database transaction. */
@@ -178,24 +180,16 @@ class TerminalService {
         int $totaal,
         Gebruiker $gebruiker,
         ?Groep $groep,
-        bool $saldoControleren = true,
     ): array {
-        return DB::transaction(function () use ($evenement, $bestelling, $totaal, $gebruiker, $groep, $saldoControleren) {
-            $saldo = $this->saldo($evenement, $gebruiker, $groep, lock: true);
-
-            if ($saldoControleren && $saldo < $totaal) {
-                throw new TerminalFout("Niet genoeg munten: het saldo is {$saldo}, de bestelling kost {$totaal}.", 422);
-            }
+        return DB::transaction(function () use ($evenement, $bestelling, $totaal, $gebruiker, $groep) {
+            // Locked before the saldo is checked, so two terminals can't both spend the same munten.
+            $saldo = $this->portemonnee->vergrendel($gebruiker, $evenement, $groep)->hoeveelheid;
 
             // Persoonlijke munten in an active munten link (shared, not claimed yet, under 10 minutes) can't be spent.
             $gereserveerd = $groep ? 0 : MuntOverdracht::gereserveerd($gebruiker->id, $evenement->id);
 
-            if ($saldoControleren && $gereserveerd > 0 && $saldo - $gereserveerd < $totaal) {
-                $vrij = max(0, $saldo - $gereserveerd);
-                throw new TerminalFout(
-                    "Niet genoeg munten: {$gereserveerd} van de {$saldo} munten zijn gedeeld en kunnen pas weer worden uitgegeven als de link verloopt (na 10 minuten). Beschikbaar: {$vrij}, de bestelling kost {$totaal}.",
-                    422,
-                );
+            if ($saldo - $gereserveerd < $totaal) {
+                throw new TerminalFout('Niet genoeg munten.', 422);
             }
 
             $transactie = $this->portemonnee->boek($gebruiker, $evenement, $groep, 'uitgave', $totaal);
@@ -209,15 +203,62 @@ class TerminalService {
             }
 
             return [
-                'transactie' => $this->verkoop($transactie->load(['gebruiker', 'groep', 'producten.productModel'])),
+                'transactie' => $this->verkoop($transactie->load(self::VERKOOP_RELATIES)),
                 'saldo'      => $saldo - $totaal,
             ];
-        });
+        }, attempts: 3);
+    }
+
+    /**
+     * Pays a whole sale back, because the order went wrong: a new transactie (terugbetaling) puts the munten back on
+     * the wallet that paid, also when the klant chose another betaalbron since. The sale itself never changes.
+     * $terminal is the account that does it, kept in geboekt_door.
+     *
+     * @throws TerminalFout evenement gesloten (403), not a sale of this evenement (404), already paid back (409)
+     */
+    public function terugbetalen(Evenement $evenement, Gebruiker $terminal, int $transactieId): array {
+        if (! $evenement->open) {
+            throw new TerminalFout('Dit evenement is gesloten.', 403);
+        }
+
+        // Read before the transaction: inside it, MariaDB wants the locks before any normal read. Safe, because a sale
+        // never changes.
+        $verkoop = Transactie::with(['gebruiker', 'groep'])
+            ->where('evenement_id', $evenement->id)
+            ->where('type', 'uitgave')
+            ->whereHas('producten')
+            ->find($transactieId);
+
+        if (! $verkoop) {
+            throw new TerminalFout('Bestelling niet gevonden.', 404);
+        }
+
+        return DB::transaction(function () use ($evenement, $terminal, $verkoop) {
+            // First the sale, so two terminals can't both pay it back, then the wallet.
+            Transactie::lockForUpdate()->findOrFail($verkoop->id);
+            $this->portemonnee->vergrendel($verkoop->gebruiker, $evenement, $verkoop->groep);
+
+            if ($verkoop->terugbetaling()->exists()) {
+                throw new TerminalFout('Deze bestelling is al terugbetaald.', 409);
+            }
+
+            $this->portemonnee->boek(
+                $verkoop->gebruiker,
+                $evenement,
+                $verkoop->groep,
+                'terugbetaling',
+                abs($verkoop->hoeveelheid),
+                terugbetalingVan: $verkoop->id,
+                geboektDoor: $terminal->id,
+            );
+
+            return ['transactie' => $this->verkoop($verkoop->load(self::VERKOOP_RELATIES))];
+        }, attempts: 3);
     }
 
     /** Terminal Transacties: the sales (uitgaven with producten) of this evenement, newest first. */
     public function transacties(Evenement $evenement): array {
-        return Transactie::with(['gebruiker', 'groep', 'producten.productModel'])
+        return Transactie::with(self::VERKOOP_RELATIES)
             ->where('evenement_id', $evenement->id)
             ->where('type', 'uitgave')
             ->whereHas('producten')
@@ -229,7 +270,7 @@ class TerminalService {
             ->all();
     }
 
-    /** Expects gebruiker, groep and producten.productModel to be loaded. */
+    /** Expects VERKOOP_RELATIES to be loaded. */
     protected function verkoop(Transactie $transactie): array {
         $gebruiker = $transactie->gebruiker;
 
@@ -237,8 +278,10 @@ class TerminalService {
             'id'        => $transactie->id,
             'naam'      => $gebruiker ? trim($gebruiker->voornaam . ' ' . $gebruiker->achternaam) : 'Onbekend',
             'groep'     => $this->weergave->groepKort($transactie->groep),
-            'totaal'    => (int) $transactie->hoeveelheid,
+            'totaal'    => abs((int) $transactie->hoeveelheid),
             'datum'     => $this->weergave->datum($transactie->created_at),
+            // Set when the sale was paid back (see terugbetalen).
+            'terugbetaald_op' => $this->weergave->datum($transactie->terugbetaling?->created_at),
             'producten' => $transactie->producten->map(fn (TransactieProduct $regel) => [
                 'naam'   => $regel->productModel?->naam ?? 'Verwijderd product',
                 'aantal' => (int) $regel->aantal,
@@ -259,7 +302,7 @@ class TerminalService {
         $kaartIds = Kaart::where('uid', $kaartUid)->pluck('id');
 
         if ($kaartIds->isEmpty()) {
-            throw new TerminalFout('Deze kaart is onbekend.', 404);
+            throw new TerminalFout('Kaart niet gevonden, probeer opnieuw.', 404);
         }
 
         $koppeling = KaartKoppeling::with('gebruiker')
@@ -269,7 +312,7 @@ class TerminalService {
             ->first();
 
         if (! $koppeling) {
-            throw new TerminalFout('Deze kaart is niet gekoppeld aan dit evenement.', 404);
+            throw new TerminalFout('Kaart niet gevonden, probeer opnieuw.', 404);
         }
 
         if (! $koppeling->actief) {
@@ -287,23 +330,6 @@ class TerminalService {
         }
 
         return [$gebruiker, $this->toegang->betaalGroep($gebruiker->id, $evenement->id)];
-    }
-
-    /** Saldo of the wallet (sum of its munten rows, see API.md), optionally locking the rows. */
-    protected function saldo(Evenement $evenement, Gebruiker $gebruiker, ?Groep $groep, bool $lock = false): int {
-        $query = Munt::query()
-            ->where('evenement_id', $evenement->id)
-            ->when(
-                $groep,
-                fn ($query) => $query->where('groep_id', $groep->id),
-                fn ($query) => $query->where('gebruiker_id', $gebruiker->id)->whereNull('groep_id'),
-            );
-
-        if ($lock) {
-            $query->lockForUpdate();
-        }
-
-        return (int) $query->get(['hoeveelheid'])->sum('hoeveelheid');
     }
 
     /**

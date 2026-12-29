@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
@@ -37,8 +38,8 @@ class AppLinksTest extends TestCase
         // The website's own pages under /e/{code}/ are excluded before /e/* matches.
         $components = $antwoord->json('applinks.details.0.components');
         $this->assertSame(['/' => '/e/*/*', 'exclude' => true], array_diff_key($components[0], ['comment' => 1]));
-        $this->assertSame(['/e/*', '/g/*', '/t/*', '/m/*', '/k/*'], array_column(array_slice($components, 1), '/'));
-        $this->assertSame(['NOT /e/*/*', '/e/*', '/g/*', '/t/*', '/m/*', '/k/*'], $antwoord->json('applinks.details.0.paths'));
+        $this->assertSame(['/e/*', '/g/*', '/t/*', '/m/*', '/k/*', '/betaald/*'], array_column(array_slice($components, 1), '/'));
+        $this->assertSame(['NOT /e/*/*', '/e/*', '/g/*', '/t/*', '/m/*', '/k/*', '/betaald/*'], $antwoord->json('applinks.details.0.paths'));
     }
 
     public function test_assetlinks(): void
@@ -59,5 +60,16 @@ class AppLinksTest extends TestCase
                     'sha256_cert_fingerprints' => ['AA:BB', 'CC:DD'],
                 ],
             ]]);
+    }
+
+    /** Where Mollie's checkout ends: only leads to the app, and doesn't say whether that payment exists or is paid. */
+    public function test_terug_van_mollie(): void
+    {
+        config(['inertia.pages.paths' => [resource_path('js/Pages')]]);
+
+        $this->get($this->url('/betaald/999'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Web/Betaald')->where('appLink', 'lagapay://betaald/999')->missing('opwaardering'));
+        $this->get($this->url('/betaald/x'))->assertNotFound();
     }
 }

@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\EvenementController;
 use App\Http\Controllers\Api\GroepController;
 use App\Http\Controllers\Api\KaartController;
 use App\Http\Controllers\Api\MuntOverdrachtController;
+use App\Http\Controllers\Api\OpwaarderingController;
 use App\Http\Controllers\Api\ProfielController;
 use App\Http\Controllers\Api\TerminalController;
 use App\Http\Controllers\Api\TicketController;
@@ -64,9 +65,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/kaarten', [KaartController::class, 'evenement'])->name('evenementen.kaarten');
         Route::post('/kaarten/permanent', [KaartController::class, 'permanent'])->name('evenementen.kaarten.permanent');
         Route::post('/kaarten/scan', [KaartController::class, 'scan'])->name('evenementen.kaarten.scan');
-        Route::post('/opwaarderen', [BetaalController::class, 'opwaarderen'])->name('evenementen.opwaarderen');
+        Route::post('/opwaarderingen', [OpwaarderingController::class, 'start'])->middleware('throttle:20,1,opwaarderen')->name('evenementen.opwaarderingen.start');
+        // Development only (config lagapay.is_local), otherwise 404.
+        Route::post('/dev-opwaarderen', [OpwaarderingController::class, 'dev'])->name('evenementen.dev-opwaarderen');
         Route::post('/munten/delen', [MuntOverdrachtController::class, 'delen'])->name('evenementen.munten.delen');
     });
+
+    // Not under the evenement: also when I'm no longer a deelnemer I may see what happened to my money. A prefix for the
+    // throttle, because without one all throttled routes count together per gebruiker.
+    Route::get('/opwaarderingen/{opwaardering}', [OpwaarderingController::class, 'show'])->whereNumber('opwaardering')->middleware('throttle:60,1,opwaardering-status')->name('opwaarderingen.show');
 
     // Before deelname: also for gebruikers with a ticket or who opened the link (not blocked), otherwise 404.
     Route::prefix('/evenementen/{id}')->whereNumber('id')->middleware(EvenementZichtbaar::class)->group(function () {
@@ -90,6 +97,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // Development only (config lagapay.is_local), otherwise 404.
         Route::post('/dev-afrekenen', [TerminalController::class, 'devAfrekenen'])->name('terminals.dev-afrekenen');
         Route::get('/transacties', [TerminalController::class, 'transacties'])->name('terminals.transacties');
+        Route::post('/transacties/{transactie}/terugbetalen', [TerminalController::class, 'terugbetalen'])->whereNumber('transactie')->name('terminals.terugbetalen');
         Route::post('/tickets/scan', [TerminalController::class, 'scan'])->name('terminals.tickets.scan');
     });
 

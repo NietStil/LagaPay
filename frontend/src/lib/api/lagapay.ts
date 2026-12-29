@@ -16,6 +16,7 @@ import type {
   GroepJoinResultaat,
   PersoonlijkOfGroep,
   MijnTickets,
+  Opwaardering,
   ProfielKaarten,
   ProfielUpdate,
   TerminalOverzicht,
@@ -58,14 +59,34 @@ export async function getEvenementOverzicht(id: number | string): Promise<Evenem
   return res.data;
 }
 
-/** Test betaling (no Mollie yet): adds the munten straight away. Returns the new saldo of that wallet. */
-export async function opwaarderen(
+/**
+ * Starts buying munten: pay at `checkout_url`. `sleutel` is one uuid per purchase; sending the same one again (double
+ * tap, retry) continues the same purchase.
+ */
+export async function startOpwaardering(
   evenementId: number | string,
   munten: number,
   voor: PersoonlijkOfGroep,
-): Promise<number> {
-  const res = await apiClient.post(`/evenementen/${evenementId}/opwaarderen`, { munten, voor });
-  return res.data.saldo;
+  sleutel: string,
+): Promise<Opwaardering> {
+  const res = await apiClient.post(`/evenementen/${evenementId}/opwaarderingen`, { munten, voor, idempotency_key: sleutel });
+  return res.data.opwaardering;
+}
+
+/** Development only (backend lagapay.is_local): munten without paying. */
+export async function devOpwaarderen(
+  evenementId: number | string,
+  munten: number,
+  voor: PersoonlijkOfGroep,
+): Promise<Opwaardering> {
+  const res = await apiClient.post(`/evenementen/${evenementId}/dev-opwaarderen`, { munten, voor });
+  return res.data.opwaardering;
+}
+
+/** How my payment is doing. `paid` = the munten are on the saldo. */
+export async function getOpwaardering(id: number | string): Promise<Opwaardering> {
+  const res = await apiClient.get(`/opwaarderingen/${id}`);
+  return res.data.opwaardering;
 }
 
 export async function getTransacties(
@@ -248,7 +269,7 @@ export async function afrekenen(
 
 /**
  * Development only (backend lagapay.is_local): afrekenen as if my own kaart was scanned, from my selected
- * Persoonlijk or Groep wallet. The saldo isn't checked; nothing is booked (403) when I'm not a deelnemer.
+ * Persoonlijk or Groep wallet. Nothing is booked when I'm not a deelnemer (403) or the saldo is too low (422).
  */
 export async function devAfrekenen(
   evenementId: number | string,
@@ -294,4 +315,10 @@ export function foutmelding(err: any, fallback = 'Er ging iets mis. Probeer het 
   }
   const message = err.response.data?.message;
   return typeof message === 'string' && message ? message : fallback;
+}
+
+/** Pays a whole sale back to the wallet that paid it. 409 when that already happened, so trying again is safe. */
+export async function betaalTerug(evenementId: number | string, transactieId: number): Promise<TerminalVerkoop> {
+  const res = await apiClient.post(`/terminals/${evenementId}/transacties/${transactieId}/terugbetalen`);
+  return res.data.transactie;
 }

@@ -57,6 +57,6 @@ class TicketMuntenService {
             }
 
             return $munten;
-        });
+        }, attempts: 3);
     }
 }

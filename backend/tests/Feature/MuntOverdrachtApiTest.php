@@ -115,7 +115,7 @@ class MuntOverdrachtApiTest extends TestCase
         $overdracht = $this->overdracht($code);
         $this->assertSame($noor->id, (int) $overdracht->naar_gebruiker_id);
         $this->assertNotNull($overdracht->link->gebruikt_op);
-        $this->assertDatabaseHas('transacties', ['id' => $overdracht->uit_transactie_id, 'gebruiker_id' => $lisa->id, 'type' => 'overdracht_uit', 'hoeveelheid' => 12, 'groep_id' => null]);
+        $this->assertDatabaseHas('transacties', ['id' => $overdracht->uit_transactie_id, 'gebruiker_id' => $lisa->id, 'type' => 'overdracht_uit', 'hoeveelheid' => -12, 'groep_id' => null]);
         $this->assertDatabaseHas('transacties', ['id' => $overdracht->in_transactie_id, 'gebruiker_id' => $noor->id, 'type' => 'overdracht_in', 'hoeveelheid' => 12, 'groep_id' => null]);
 
         $this->getJson($this->url("/evenementen/{$evenement->id}"))

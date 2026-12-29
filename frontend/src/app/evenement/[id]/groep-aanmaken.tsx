@@ -17,6 +17,7 @@ import {
 import { TekstVeld } from '@/components/tabs/tekst-veld';
 import { veldFouten } from '@/components/tabs/veld-fouten';
 import { useApiData } from '@/hooks/use-api-data';
+import { onthoudGroepTab } from '@/components/lagapay/segmented-tabs';
 import { foutmelding, getEvenementOverzicht, maakGroep } from '@/lib/api/lagapay';
 
 const MAX_LENGTE = 50;
@@ -81,6 +82,7 @@ export default function GroepAanmakenScreen() {
     setBezig(true);
     try {
       await maakGroep(id, schoon);
+      onthoudGroepTab(id);
       // The Groep tab refetches when it regains focus and then shows the new groep with its uitnodigingslink.
       router.back();
     } catch (err) {

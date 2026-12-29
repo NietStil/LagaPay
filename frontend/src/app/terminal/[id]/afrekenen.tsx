@@ -2,10 +2,11 @@
 // The munten are taken from the wallet of the scanned kaart (its slot in this evenement: persoonlijk or groep).
 // The kaart is read by its NFC UID only (lib/nfc.ts): Android reads while this screen is open, iOS with the
 // "Scan kaart" button. Development builds also get "Scan polsband (dev)", which books the sale on the logged-in
-// account (its selected Persoonlijk or Groep wallet), without checking the saldo (backend lagapay.is_local); it
+// account (its selected Persoonlijk or Groep wallet) when its saldo is enough (backend lagapay.is_local); it
 // books nothing when that account isn't a deelnemer of this evenement.
-// After paying the rings turn into a green circle with a check ("Betaald"). Tapping it, or waiting BETAALD_MS,
-// returns to the producten.
+// After paying the rings turn into a teal circle with a check ("Betaald"). Tapping it, or waiting BETAALD_MS,
+// returns to the producten. A payment that fails gets the same in red with a cross ("Niet betaald") and the reason;
+// after that (MISLUKT_MS) the terminal waits for a kaart again, with the same bestelling.
 
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -15,7 +16,6 @@ import {
   Button,
   Card,
   EmptyState,
-  ErrorBanner,
   Icon,
   NfcScanStatus,
   ScanRingen,
@@ -32,6 +32,8 @@ import type { AfrekenResultaat } from '@/lib/api/types';
 
 /** How long "Betaald" stays before the terminal returns to the producten. */
 const BETAALD_MS = 2500;
+/** How long "Niet betaald" stays: a bit longer, there is a reason to read. */
+const MISLUKT_MS = 4000;
 import { formatMunten } from '@/lib/format';
 import { useKaartScanner } from '@/lib/nfc';
 
@@ -42,7 +44,7 @@ export default function AfrekenenScreen() {
   const devModus = useDevModus();
 
   const [bezig, setBezig] = useState(false);
-  const [fout, setFout] = useState<string | null>(null);
+  const [mislukt, setMislukt] = useState<{ titel: string; tekst: string } | null>(null);
   // Kept after paying, since the bestelling is emptied then.
   const [betaald, setBetaald] = useState<{ resultaat: AfrekenResultaat; regels: Bestelregel[] } | null>(null);
 
@@ -51,21 +53,20 @@ export default function AfrekenenScreen() {
   const gescand = async (uid: string) => {
     if (bezig) return;
     setBezig(true);
-    setFout(null);
     try {
       const resultaat = await afrekenen(id, uid, bestelling());
       setBetaald({ resultaat, regels });
       leeg();
     } catch (err) {
       // e.g. 404 kaart onbekend / niet gekoppeld, 403 gedeactiveerd, 422 te weinig saldo.
-      setFout(foutmelding(err));
+      setMislukt(waaromMislukt(err));
     } finally {
       setBezig(false);
     }
   };
 
   const scanner = useKaartScanner(gescand, {
-    actief: !betaald && regels.length > 0 && !bezig,
+    actief: !betaald && !mislukt && regels.length > 0 && !bezig,
     melding: 'Houd de kaart tegen de bovenkant van dit toestel',
   });
 
@@ -77,12 +78,24 @@ export default function AfrekenenScreen() {
       <Screen gap={20}>
         {kop}
         <BestellingOverzicht regels={betaald.regels} totaal={transactie.totaal} />
-        <Betaald
+        <Uitslag
+          gelukt
+          titel="Betaald"
           tekst={`${formatMunten(transactie.totaal)} afgeschreven · ${transactie.naam}${
             transactie.groep ? ` (${transactie.groep.naam})` : ''
           }`}
           onKlaar={() => goBack(terug)}
         />
+      </Screen>
+    );
+  }
+
+  if (mislukt) {
+    return (
+      <Screen gap={20}>
+        {kop}
+        <BestellingOverzicht regels={regels} totaal={totaal} />
+        <Uitslag gelukt={false} titel={mislukt.titel} tekst={mislukt.tekst} onKlaar={() => setMislukt(null)} />
       </Screen>
     );
   }
@@ -104,14 +117,13 @@ export default function AfrekenenScreen() {
   const devScan = async () => {
     if (bezig) return;
     setBezig(true);
-    setFout(null);
     try {
       const resultaat = await devAfrekenen(id, bestelling());
       setBetaald({ resultaat, regels });
       leeg();
     } catch (err) {
       // e.g. 403 evenement gesloten, or I'm not a deelnemer of this evenement.
-      setFout(foutmelding(err));
+      setMislukt(waaromMislukt(err));
     } finally {
       setBezig(false);
     }
@@ -138,8 +150,6 @@ export default function AfrekenenScreen() {
         />
       </View>
 
-      {fout ? <ErrorBanner message={fout} /> : null}
-
       {devModus ? (
         <Button
           title="Scan polsband (dev)"
@@ -154,11 +164,26 @@ export default function AfrekenenScreen() {
   );
 }
 
+/** What the red circle says. Without an answer (no internet) the payment may have gone through, so don't call it failed. */
+function waaromMislukt(err: unknown): { titel: string; tekst: string } {
+  if ((err as { response?: unknown }).response === undefined) {
+    return { titel: 'Geen antwoord', tekst: 'Kijk eerst bij Transacties of er al betaald is.' };
+  }
+  return { titel: 'Niet betaald', tekst: foutmelding(err) };
+}
+
+interface UitslagProps {
+  gelukt: boolean;
+  titel: string;
+  tekst: string;
+  onKlaar: () => void;
+}
+
 /**
- * Takes the place of the rings once paid: a teal circle (same 260px as ScanRingen) with a check that fades in,
- * "Betaald" and `tekst`. Tapping it, or BETAALD_MS later, calls onKlaar (once).
+ * Takes the place of the rings after a payment: a circle (same 260px as ScanRingen) that fades in, teal with a check
+ * or red with a cross, with `titel` and `tekst`. Tapping it, or waiting, calls onKlaar (once).
  */
-function Betaald({ tekst, onKlaar }: { tekst: string; onKlaar: () => void }) {
+function Uitslag({ gelukt, titel, tekst, onKlaar }: UitslagProps) {
   const klaarRef = useRef(false);
   const onKlaarRef = useRef(onKlaar);
 
@@ -174,9 +199,9 @@ function Betaald({ tekst, onKlaar }: { tekst: string; onKlaar: () => void }) {
   };
 
   useEffect(() => {
-    const timer = setTimeout(klaar, BETAALD_MS);
+    const timer = setTimeout(klaar, gelukt ? BETAALD_MS : MISLUKT_MS);
     return () => clearTimeout(timer);
-    // Runs once when the payment succeeded.
+    // Runs once, when the uitslag appears.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -184,7 +209,7 @@ function Betaald({ tekst, onKlaar }: { tekst: string; onKlaar: () => void }) {
     <Pressable
       onPress={klaar}
       accessibilityRole="button"
-      accessibilityLabel={`Betaald, ${tekst}. Tik om terug te gaan naar de producten.`}
+      accessibilityLabel={`${titel}, ${tekst} ${gelukt ? 'Tik om terug te gaan naar de producten.' : 'Tik om opnieuw te scannen.'}`}
       accessibilityLiveRegion="assertive"
       className="items-center py-2 active:opacity-80"
     >
@@ -198,15 +223,19 @@ function Betaald({ tekst, onKlaar }: { tekst: string; onKlaar: () => void }) {
             borderRadius: 110,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: kleuren.accent,
+            backgroundColor: gelukt ? kleuren.accent : kleuren.rood,
           }}
         >
-          <Icon name="check" size={120} color={kleuren.bg} strokeWidth={3} />
+          <Icon name={gelukt ? 'check' : 'x'} size={120} color={gelukt ? kleuren.bg : kleuren.tekst} strokeWidth={3} />
         </Animated.View>
       </View>
       <Animated.View entering={FadeIn.duration(250)} style={{ alignItems: 'center' }}>
-        <Text className="mt-6 text-center text-[28px] font-bold tracking-[-0.5px] text-ocean-accent">Betaald</Text>
-        <Text numberOfLines={2} className="mt-1.5 text-center text-[15px] text-ocean-tekst">
+        <Text
+          className={`mt-6 text-center text-[28px] font-bold tracking-[-0.5px] ${gelukt ? 'text-ocean-accent' : 'text-rose-300'}`}
+        >
+          {titel}
+        </Text>
+        <Text numberOfLines={gelukt ? 2 : undefined} className="mt-1.5 text-center text-[15px] text-ocean-tekst">
           {tekst}
         </Text>
       </Animated.View>

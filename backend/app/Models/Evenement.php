@@ -208,4 +208,12 @@ class Evenement extends Model
     {
         return $this->hasMany(Terminal::class, 'evenement_id');
     }
+
+    /** Price of this many munten in euros, as a decimal string ("30.00"); calculated in cents. */
+    public function bedragVoor(int $munten): string
+    {
+        $centen = (int) round((float) $this->munt_prijs * 100) * $munten;
+
+        return number_format($centen / 100, 2, '.', '');
+    }
 }

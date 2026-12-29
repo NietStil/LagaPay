@@ -93,6 +93,11 @@ export function startTab(evenementId: number | string, betaalbron: number | null
   return gekozenTabs.get(String(evenementId)) ?? (betaalbron !== null ? 'groep' : 'persoonlijk');
 }
 
+/** After creating or joining a groep: the server already made it my betaalbron, so this session opens on Groep too. */
+export function onthoudGroepTab(evenementId: number | string) {
+  gekozenTabs.set(String(evenementId), 'groep');
+}
+
 /**
  * Switches between the Persoonlijk and Groep page with `router.replace`, so back always returns
  * to the screen before the pair (the Evenementen list).
