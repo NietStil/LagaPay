@@ -133,31 +133,31 @@ class DashboardRollenTest extends TestCase
         $url = $this->url("/dashboard/evenementen/{$evenement->id}/tickets");
         $this->actingAs($organisator);
 
-        $this->post($url, ['naam' => 'Dag', 'prijs' => 10, 'munten' => 0, 'capaciteit' => 5, 'verkoop_start' => '2027-05-02T20:00'])->assertSessionHasNoErrors();
+        $this->post($url, ['naam' => 'Dag', 'prijs' => 10, 'munten' => 0, 'max_per_bestelling' => 4, 'capaciteit' => 5, 'verkoop_start' => '2027-05-02T20:00'])->assertSessionHasNoErrors();
         $ticket = $evenement->tickets()->sole();
         $this->assertSame([5, '2027-05-02 20:00'], [$ticket->capaciteit, $ticket->verkoop_start->format('Y-m-d H:i')]);
 
-        $this->put("{$url}/{$ticket->id}", ['capaciteit' => 0, 'verkoop_start' => 'morgenavond?'])->assertSessionHasErrors([
+        $this->put("{$url}/{$ticket->id}", ['max_per_bestelling' => 6, 'capaciteit' => 0, 'verkoop_start' => 'morgenavond?'])->assertSessionHasErrors([
             'capaciteit'    => 'Het maximum is minstens 1. Laat het leeg voor onbeperkt.',
             'verkoop_start' => 'Vul een geldige datum en tijd in voor de start van de verkoop.',
         ]);
-        $this->put("{$url}/{$ticket->id}", ['capaciteit' => 8])->assertSessionHasErrors('verkoop_start');
-        $this->put("{$url}/{$ticket->id}", ['capaciteit' => null, 'verkoop_start' => null])->assertSessionHasNoErrors();
+        $this->put("{$url}/{$ticket->id}", ['max_per_bestelling' => 6, 'capaciteit' => 8])->assertSessionHasErrors('verkoop_start');
+        $this->put("{$url}/{$ticket->id}", ['max_per_bestelling' => 6, 'capaciteit' => null, 'verkoop_start' => null])->assertSessionHasNoErrors();
         $this->assertSame([null, null], [$ticket->fresh()->capaciteit, $ticket->fresh()->verkoop_start]);
 
         // The sales start at the latest together with the evenement, when making and when changing a ticket type.
         $teLaat = ['verkoop_start' => 'De verkoop kan niet later starten dan het evenement.'];
-        $this->post($url, ['naam' => 'Laat', 'prijs' => 10, 'munten' => 0, 'verkoop_start' => '2027-06-05T20:01'])->assertSessionHasErrors($teLaat);
+        $this->post($url, ['naam' => 'Laat', 'prijs' => 10, 'munten' => 0, 'max_per_bestelling' => 4, 'verkoop_start' => '2027-06-05T20:01'])->assertSessionHasErrors($teLaat);
         $this->assertSame(1, $evenement->tickets()->count());
-        $this->put("{$url}/{$ticket->id}", ['capaciteit' => null, 'verkoop_start' => '2027-06-05T20:01'])->assertSessionHasErrors($teLaat);
-        $this->put("{$url}/{$ticket->id}", ['capaciteit' => null, 'verkoop_start' => '2027-06-05T20:00'])->assertSessionHasNoErrors();
+        $this->put("{$url}/{$ticket->id}", ['max_per_bestelling' => 6, 'capaciteit' => null, 'verkoop_start' => '2027-06-05T20:01'])->assertSessionHasErrors($teLaat);
+        $this->put("{$url}/{$ticket->id}", ['max_per_bestelling' => 6, 'capaciteit' => null, 'verkoop_start' => '2027-06-05T20:00'])->assertSessionHasNoErrors();
 
         $ticket->gebruikers()->attach([$organisator->id, $this->gebruiker('gebruiker')->id]);
-        $this->put("{$url}/{$ticket->id}", ['capaciteit' => 1, 'verkoop_start' => null])
+        $this->put("{$url}/{$ticket->id}", ['max_per_bestelling' => 6, 'capaciteit' => 1, 'verkoop_start' => null])
             ->assertSessionHasErrors(['capaciteit' => 'Er zijn er al 2 verkocht. Het maximum kan niet lager zijn.']);
 
         // Someone else's evenement.
-        $this->actingAs($this->gebruiker('organizator'))->put("{$url}/{$ticket->id}", ['capaciteit' => 8, 'verkoop_start' => null])->assertNotFound();
+        $this->actingAs($this->gebruiker('organizator'))->put("{$url}/{$ticket->id}", ['max_per_bestelling' => 6, 'capaciteit' => 8, 'verkoop_start' => null])->assertNotFound();
         $this->assertNull($ticket->fresh()->capaciteit);
     }
 

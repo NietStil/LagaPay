@@ -15,6 +15,7 @@ class TicketOverzichtService {
     public function __construct(
         protected Weergave $weergave,
         protected DeelnameService $deelname,
+        protected WachtrijService $wachtrij,
     ) {}
 
     /** Tickets tab: my gekochte tickets and the evenementen with tickets I recently opened or joined without a ticket. */
@@ -104,8 +105,11 @@ class TicketOverzichtService {
     }
 
     /**
-     * Tickets kopen: the ticket types of this evenement (prijs ascending), whether I bought each, and my deelname
-     * status (this is also the screen the evenement link opens before I'm a deelnemer).
+     * Tickets kopen: the ticket types on sale (prijs ascending), whether I bought each, my place in the wachtrij and my
+     * deelname status (this is also the screen the evenement link opens before I'm a deelnemer).
+     *
+     * Types whose sales haven't started aren't in the list. When it's my turn, nor are those that started since: nothing
+     * is held for me of those.
      *
      * @throws \DomainException the evenement has no tickets
      */
@@ -114,7 +118,10 @@ class TicketOverzichtService {
             throw new \DomainException('Dit evenement heeft geen tickets.');
         }
 
-        $tickets = Ticket::where('evenement_id', $evenement->id)
+        $wachtrij = $this->wachtrij->status($gebruiker, $evenement);
+        $max = $wachtrij !== null && $wachtrij['status'] === 'kiest' ? array_column($wachtrij['tickets'], 'max', 'id') : null;
+
+        [$gestart, $later] = Ticket::where('evenement_id', $evenement->id)
             ->withCount([
                 'gebruikers as aantal_gekocht' => fn (Builder $query) => $query->where('gebruikers.id', $gebruiker->id),
                 'gebruikers as aantal_verkocht',
@@ -122,6 +129,9 @@ class TicketOverzichtService {
             ->orderBy('prijs')
             ->orderBy('id')
             ->get()
+            ->partition(fn (Ticket $ticket) => $ticket->verkoopGestart());
+
+        $tickets = $gestart
             ->map(fn (Ticket $ticket) => [
                 'id'             => $ticket->id,
                 'naam'           => $ticket->naam,
@@ -129,16 +139,25 @@ class TicketOverzichtService {
                 'munten'         => $ticket->munten,
                 'gekocht'        => $ticket->aantal_gekocht > 0,
                 'aantal_gekocht' => (int) $ticket->aantal_gekocht,
-                // How many are still for sale (0 = uitverkocht), null = onbeperkt.
-                'beschikbaar'    => $ticket->beschikbaar((int) $ticket->aantal_verkocht),
-                // When the ticket sales start, only while they haven't yet; null = can be bought now.
-                'verkoop_start'  => $ticket->verkoopGestart() ? null : $this->weergave->datum($ticket->verkoop_start),
+                // Only whether it's sold out: how many are left isn't for buyers to know (see `over`).
+                'uitverkocht'    => $ticket->beschikbaar((int) $ticket->aantal_verkocht) === 0,
+                // How many are held for me: the most I can buy now. null while it isn't my turn.
+                'max'            => $max === null ? null : ($max[$ticket->id] ?? 0),
+                // The last ones: how many are left for me, only when that's fewer than I could otherwise buy. Else null.
+                'over'           => $ticket->capaciteit !== null && ($max[$ticket->id] ?? 0) > 0 && $max[$ticket->id] < $ticket->max_per_bestelling
+                    ? $max[$ticket->id]
+                    : null,
             ])
+            ->filter(fn (array $ticket) => $ticket['max'] !== 0 || $ticket['uitverkocht'])
+            ->values()
             ->all();
 
         return [
             'evenement' => $this->weergave->evenementBasis($evenement),
             'tickets'   => $tickets,
+            // When the first type goes on sale, only while none of them is yet.
+            'verkoop_start' => $gestart->isEmpty() ? $this->weergave->datum($later->min('verkoop_start')) : null,
+            'wachtrij'  => $wachtrij,
             // The evenement has ended: nothing can be bought any more.
             'verkoop_afgelopen' => $evenement->ticketverkoopAfgelopen(),
             'deelname'  => $this->deelname->deelname($gebruiker, $evenement),

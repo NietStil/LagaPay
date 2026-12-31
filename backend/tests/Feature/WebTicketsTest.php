@@ -70,6 +70,10 @@ class WebTicketsTest extends TestCase
         $this->evenement('WEB-LOGIN-00001');
         $gebruiker = Gebruiker::factory()->create(['email' => 'koper@example.com']);
 
+        // Not logged in: no place in the wachtrij.
+        $this->post($this->url('/e/WEB-LOGIN-00001/wachtrij'))->assertRedirect(route('web.login'));
+        $this->assertSame(0, DB::table('wachtrij_plekken')->count());
+
         $this->get($this->url('/e/WEB-LOGIN-00001/tickets'))->assertRedirect(route('web.login'));
 
         // A normal account may log in here (unlike organisator.*), and lands back on the tickets.
@@ -207,7 +211,8 @@ class WebTicketsTest extends TestCase
                 ->component('Web/Tickets')
                 ->has('tickets', 2)
                 ->where('tickets.0.naam', 'Dag')
-                ->where('tickets.1.beschikbaar', 1)
+                ->where('tickets.1.uitverkocht', false)
+                ->missing('tickets.1.beschikbaar')
                 ->missing('mijnTickets')
                 ->where('kopenUrl', route('web.tickets.kopen', 'WEB-KOPEN-00001'))
                 ->missing('mijnTicketsUrl'));
@@ -216,11 +221,32 @@ class WebTicketsTest extends TestCase
         $kopen = $this->url('/e/WEB-KOPEN-00001/tickets');
 
         // Same validation as the app (TicketsKopenRequest).
-        $this->post($kopen, ['tickets' => [['id' => $dag->id, 'aantal' => 11]]])
+        $this->post($kopen, ['tickets' => [['id' => $dag->id, 'aantal' => 101]]])
             ->assertSessionHasErrors('tickets.0.aantal');
-        // Same capaciteit check (BetaalService): only 1 VIP left.
+        $this->post($kopen, ['tickets' => []])->assertSessionHasErrors(['tickets' => 'Kies eerst een ticket.']);
+
+        // Not in the wachtrij yet.
+        $this->post($kopen, ['tickets' => [['id' => $dag->id, 'aantal' => 1]]])
+            ->assertSessionHasErrors(['tickets' => 'Je bent niet aan de beurt of je tijd is om. Sluit opnieuw aan in de wachtrij.']);
+        $wachtrij = $this->url('/e/WEB-KOPEN-00001/wachtrij');
+        $this->getJson($wachtrij)->assertOk()->assertExactJson(['wachtrij' => null]);
+        $this->post($wachtrij)->assertRedirect(route('web.tickets', 'WEB-KOPEN-00001'));
+        $this->getJson($wachtrij)->assertJsonPath('wachtrij.status', 'kiest');
+        $this->get($kopen)->assertInertia(fn (Assert $page) => $page
+            ->where('wachtrij.status', 'kiest')
+            ->where('tickets.0.max', 10)
+            ->where('tickets.0.over', null)
+            ->where('tickets.1.max', 1)
+            ->where('tickets.1.over', 1));
+
+        // Leaving gives the tickets back; then in again.
+        $this->delete($wachtrij)->assertRedirect(route('web.tickets', 'WEB-KOPEN-00001'));
+        $this->getJson($wachtrij)->assertExactJson(['wachtrij' => null]);
+        $this->post($wachtrij);
+
+        // Never more than what's held for me: only 1 VIP left.
         $this->post($kopen, ['tickets' => [['id' => $vip->id, 'aantal' => 2]]])
-            ->assertSessionHasErrors(['tickets' => 'Er zijn nog maar 1 tickets van VIP beschikbaar.']);
+            ->assertSessionHasErrors(['tickets' => 'Je kunt nu maximaal 1 van VIP kopen.']);
         $this->assertSame(0, DB::table('gebruiker_ticket')->count());
 
         // Bought: logged out and thanked, pointing to the app. No QR codes on the website.
@@ -247,7 +273,7 @@ class WebTicketsTest extends TestCase
         $this->actingAs($ik)->get($kopen)
             ->assertInertia(fn (Assert $page) => $page
                 ->where('tickets.0.aantal_gekocht', 2)
-                ->where('tickets.1.beschikbaar', 0));
+                ->where('tickets.1.uitverkocht', true));
     }
 
     public function test_zonder_de_link_te_openen_of_geblokkeerd_geen_tickets(): void

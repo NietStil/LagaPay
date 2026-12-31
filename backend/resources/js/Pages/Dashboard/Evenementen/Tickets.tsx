@@ -22,13 +22,18 @@ const moment = (iso: string) =>
 /** Both as the value of a datetime-local input, so they compare as text. Empty = not set. */
 const startTeLaat = (verkoopStart: string, laatsteStart: string) => verkoopStart !== '' && laatsteStart !== '' && verkoopStart > laatsteStart;
 
+/** What a new ticket type starts with (Ticket::STANDAARD_MAX_PER_BESTELLING). */
+const STANDAARD_PER_BESTELLING = '10';
+
 const invoerKlasse =
     'w-full px-3.5 py-2.5 bg-ocean-bg border border-ocean-rand rounded-xl text-sm text-ocean-tekst focus:outline-none focus:border-ocean-accent';
 
-/** The maximum and the start of the ticket sales; the same two fields when making and when changing a ticket type. */
-function VerkoopVelden({ capaciteit, setCapaciteit, verkoopStart, setVerkoopStart, minimum = 1, laatsteStart }: {
+/** The maximum, the maximum per bestelling and the start of the ticket sales; the same fields when making and when changing a ticket type. */
+function VerkoopVelden({ capaciteit, setCapaciteit, maxPerBestelling, setMaxPerBestelling, verkoopStart, setVerkoopStart, minimum = 1, laatsteStart }: {
     capaciteit: string;
     setCapaciteit: (waarde: string) => void;
+    maxPerBestelling: string;
+    setMaxPerBestelling: (waarde: string) => void;
     verkoopStart: string;
     setVerkoopStart: (waarde: string) => void;
     minimum?: number;
@@ -52,6 +57,25 @@ function VerkoopVelden({ capaciteit, setCapaciteit, verkoopStart, setVerkoopStar
                     className={invoerKlasse}
                 />
                 <p className="text-xs text-ocean-zacht">Hoeveel er in totaal verkocht mogen worden. Je kunt dit later aanpassen.</p>
+            </div>
+
+            <div className="space-y-1.5">
+                <label htmlFor="ticket-per-bestelling" className="text-xs font-semibold text-ocean-zacht uppercase tracking-wider">
+                    Maximum per bestelling
+                </label>
+                <input
+                    id="ticket-per-bestelling"
+                    type="number"
+                    min={1}
+                    max={100}
+                    step={1}
+                    value={maxPerBestelling}
+                    onChange={(e) => setMaxPerBestelling(e.target.value)}
+                    className={invoerKlasse}
+                />
+                <p className="text-xs text-ocean-zacht">
+                    Zoveel houden we vast voor iemand die aan de beurt is. Hoe lager, hoe meer mensen tegelijk kunnen kopen.
+                </p>
             </div>
 
             <div className="space-y-1.5">
@@ -85,20 +109,24 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
     const [formMunten, setFormMunten] = useState('');
     const [formCapaciteit, setFormCapaciteit] = useState('');
 
+    const [formPerBestelling, setFormPerBestelling] = useState(STANDAARD_PER_BESTELLING);
     const [formVerkoopStart, setFormVerkoopStart] = useState('');
 
     // "Aanpassen": the ticket type whose maximum and start of the sales are being changed
     const [aanpassenTicket, setAanpassenTicket] = useState<Ticket | null>(null);
     const [nieuwMaximum, setNieuwMaximum] = useState('');
+    const [nieuwPerBestelling, setNieuwPerBestelling] = useState('');
     const [nieuweStart, setNieuweStart] = useState('');
 
     // The first thing the server refused in the open window
     const [fout, setFout] = useState<string | null>(null);
+    const [verwijderFout, meldFout] = useState<string | null>(null);
     const toonFout = (fouten: Record<string, string>) => setFout(Object.values(fouten)[0] ?? null);
 
     const openAanpassen = (ticket: Ticket) => {
         setFout(null);
         setNieuwMaximum(ticket.capaciteit === null ? '' : String(ticket.capaciteit));
+        setNieuwPerBestelling(String(ticket.max_per_bestelling));
         setNieuweStart(voorInvoer(ticket.verkoop_start));
         setAanpassenTicket(ticket);
     };
@@ -114,6 +142,7 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
             prijs: formPrijs === '' ? 0 : Number(formPrijs),
             munten: formMunten === '' ? 0 : Number(formMunten),
             capaciteit: formCapaciteit === '' ? null : Number(formCapaciteit),
+            max_per_bestelling: formPerBestelling === '' ? null : Number(formPerBestelling),
             verkoop_start: formVerkoopStart || null,
         }, {
             preserveScroll: true,
@@ -124,6 +153,7 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
                 setFormPrijs('');
                 setFormMunten('');
                 setFormCapaciteit('');
+                setFormPerBestelling(STANDAARD_PER_BESTELLING);
                 setFormVerkoopStart('');
             }
         });
@@ -134,6 +164,7 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
 
         router.put(`/dashboard/evenementen/${evenement.id}/tickets/${aanpassenTicket.id}`, {
             capaciteit: nieuwMaximum === '' ? null : Number(nieuwMaximum),
+            max_per_bestelling: nieuwPerBestelling === '' ? null : Number(nieuwPerBestelling),
             verkoop_start: nieuweStart || null,
         }, {
             preserveScroll: true,
@@ -146,6 +177,9 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
         if (await bevestig('Ticket type verwijderen', 'Weet je zeker dat je dit ticket type wilt verwijderen?', { bevestigLabel: 'Verwijderen', destructief: true })) {
             router.delete(`/dashboard/evenementen/${evenement.id}/tickets/${ticketId}`, {
                 preserveScroll: true,
+                // Already sold, or held for someone who is buying.
+                onError: (fouten) => meldFout(Object.values(fouten)[0] ?? 'Verwijderen lukt niet. Probeer het opnieuw.'),
+                onSuccess: () => meldFout(null),
             });
         }
     };
@@ -180,6 +214,10 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
                         <span>Nieuw Ticket Type</span>
                     </button>
                 </div>
+
+                {verwijderFout && (
+                    <div role="alert" className="p-4 rounded-xl border text-sm font-medium bg-rose-300/10 border-rose-300/50 text-rose-300">{verwijderFout}</div>
+                )}
 
                 {/* Ticket Title Cards Grid */}
                 {tickets.length === 0 ? (
@@ -260,6 +298,11 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
                                             </span>
                                         </div>
 
+                                        <div className="flex items-center justify-between text-sm pt-3 border-t border-ocean-lijn/80">
+                                            <span className="text-xs font-semibold text-ocean-zacht uppercase tracking-wider">Per bestelling</span>
+                                            <span className="font-semibold text-ocean-tekst">max. {ticket.max_per_bestelling}</span>
+                                        </div>
+
                                         {ticket.verkoop_start && (
                                             <div className="flex items-center justify-between gap-3 text-sm pt-3 border-t border-ocean-lijn/80">
                                                 <span className="text-xs font-semibold text-ocean-zacht uppercase tracking-wider">Verkoop start</span>
@@ -299,7 +342,7 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
                 {/* Add Ticket Modal */}
                 {showAddModal && (
                     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-                        <div className="bg-ocean-vlak border border-ocean-lijn rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+                        <div className="bg-ocean-vlak border border-ocean-lijn rounded-2xl w-full max-w-md max-h-full overflow-y-auto p-6 space-y-4 shadow-2xl">
                             <div className="flex items-center justify-between pb-3 border-b border-ocean-lijn">
                                 <h3 className="text-lg font-bold text-ocean-tekst">Nieuw Ticket Aanmaken</h3>
                                 <button
@@ -356,6 +399,8 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
                                 <VerkoopVelden
                                     capaciteit={formCapaciteit}
                                     setCapaciteit={setFormCapaciteit}
+                                    maxPerBestelling={formPerBestelling}
+                                    setMaxPerBestelling={setFormPerBestelling}
                                     verkoopStart={formVerkoopStart}
                                     setVerkoopStart={setFormVerkoopStart}
                                     laatsteStart={laatsteStart}
@@ -385,7 +430,7 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
                 {/* Aanpassen Modal */}
                 {aanpassenTicket && (
                     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-                        <div className="bg-ocean-vlak border border-ocean-lijn rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+                        <div className="bg-ocean-vlak border border-ocean-lijn rounded-2xl w-full max-w-md max-h-full overflow-y-auto p-6 space-y-4 shadow-2xl">
                             <div className="flex items-center justify-between pb-3 border-b border-ocean-lijn">
                                 <h3 className="text-lg font-bold text-ocean-tekst">{aanpassenTicket.naam} aanpassen</h3>
                                 <button
@@ -401,6 +446,8 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
                                 <VerkoopVelden
                                     capaciteit={nieuwMaximum}
                                     setCapaciteit={setNieuwMaximum}
+                                    maxPerBestelling={nieuwPerBestelling}
+                                    setMaxPerBestelling={setNieuwPerBestelling}
                                     verkoopStart={nieuweStart}
                                     setVerkoopStart={setNieuweStart}
                                     laatsteStart={laatsteStart}

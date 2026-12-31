@@ -56,7 +56,11 @@ Route::domain(parse_url(config('app.url'), PHP_URL_HOST))->group(function () {
 
         Route::middleware('auth')->group(function () {
             Route::get('/tickets', [TicketsController::class, 'tickets'])->name('web.tickets');
-            Route::post('/tickets', [TicketsController::class, 'kopen'])->middleware('throttle:20,1')->name('web.tickets.kopen');
+            Route::post('/tickets', [TicketsController::class, 'kopen'])->middleware('throttle:20,1,tickets-kopen')->name('web.tickets.kopen');
+            // Asked every 5 to 15 seconds while waiting, so it has its own prefix: throttled routes without one count together.
+            Route::get('/wachtrij', [TicketsController::class, 'wachtrij'])->middleware('throttle:60,1,wachtrij-status')->name('web.wachtrij');
+            Route::post('/wachtrij', [TicketsController::class, 'sluitAan'])->middleware('throttle:20,1,wachtrij')->name('web.wachtrij.aansluiten');
+            Route::delete('/wachtrij', [TicketsController::class, 'verlaat'])->name('web.wachtrij.verlaten');
         });
     });
 

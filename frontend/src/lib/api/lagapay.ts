@@ -30,6 +30,7 @@ import type {
   TransactieFilter,
   User,
   WachtwoordUpdate,
+  Wachtrij,
 } from '@/lib/api/types';
 
 export async function getEvenementen(): Promise<EvenementSamenvatting[]> {
@@ -154,7 +155,24 @@ export async function getEvenementTickets(evenementId: number | string): Promise
   return res.data;
 }
 
-/** Test betaling (no Mollie yet): several tickets in one go, mine straight away. Returns the updated tickets screen data. */
+/** Joins the queue for tickets, or keeps the place I have. With enough tickets free it's my turn straight away. */
+export async function sluitAanInWachtrij(evenementId: number | string): Promise<Wachtrij | null> {
+  const res = await apiClient.post(`/evenementen/${evenementId}/wachtrij`);
+  return res.data.wachtrij;
+}
+
+/** My place in the queue; asking for it every few seconds is also what keeps it. null = not in the queue (any more). */
+export async function getWachtrij(evenementId: number | string): Promise<Wachtrij | null> {
+  const res = await apiClient.get(`/evenementen/${evenementId}/wachtrij`);
+  return res.data.wachtrij;
+}
+
+/** Leaves the queue; tickets held for me are free again. */
+export async function verlaatWachtrij(evenementId: number | string): Promise<void> {
+  await apiClient.delete(`/evenementen/${evenementId}/wachtrij`);
+}
+
+/** Test betaling (no Mollie yet), only when it's my turn: several tickets in one go, mine straight away. Returns the updated tickets screen data. */
 export async function koopTickets(evenementId: number | string, tickets: TicketBestelregel[]): Promise<EvenementTickets> {
   const res = await apiClient.post(`/evenementen/${evenementId}/tickets/kopen`, { tickets });
   return res.data;

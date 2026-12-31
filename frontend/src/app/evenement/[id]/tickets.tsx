@@ -1,4 +1,5 @@
-// Screen 13 — Tickets kopen (Tickets.dc.html): choose how many of each ticket type, and buy them in one go.
+// Screen 13 — Tickets kopen (Tickets.dc.html): join the queue, and when it's my turn choose how many of each ticket
+// type and buy them in one go, within ten minutes. The tickets I can choose are held for me until then.
 // Until Mollie exists, Afrekenen is a test betaling: the tickets (and their munten) are yours straight away,
 // and the app opens "Mijn tickets" with their QR codes. Every ticket there has its own link to give it to a friend.
 // It is also where an evenement link with tickets lands before you're a deelnemer: the status card on top
@@ -24,29 +25,12 @@ import {
   ScreenHeader,
   kleuren,
 } from '@/components/lagapay';
+import { Beurt, Wachten } from '@/components/evenement/wachtrij';
 import { useApiData } from '@/hooks/use-api-data';
-import { deelnemen, foutmelding, getEvenementTickets, koopTickets } from '@/lib/api/lagapay';
+import { deelnemen, foutmelding, getEvenementTickets, koopTickets, sluitAanInWachtrij, verlaatWachtrij } from '@/lib/api/lagapay';
 import type { Deelname, EvenementBasis, EvenementTickets, TicketType } from '@/lib/api/types';
-import { formatDatumTijd, formatEuro, formatMunten, parseDatum } from '@/lib/format';
-import { meld } from '@/lib/melding';
-
-/** Per ticket type per order (the backend allows 1–10). */
-const MAX_PER_SOORT = 10;
-/** From this many left, the card says "Nog X over". */
-const BIJNA_UITVERKOCHT = 10;
-
-/** Whether it can be bought now: sales started and not uitverkocht. */
-const teKoop = (ticket: TicketType) => ticket.beschikbaar !== 0 && ticket.verkoop_start === null;
-
-/** When the first tickets go on sale, while none of them are yet; otherwise null. */
-function eersteVerkoop(tickets: TicketType[]): string | null {
-  const starts = tickets.map((t) => t.verkoop_start).filter((s) => s !== null);
-  if (starts.length === 0 || starts.length < tickets.length) return null;
-  return starts.reduce((a, b) => (parseDatum(b) < parseDatum(a) ? b : a));
-}
-
-/** Most I can pick of a type: MAX_PER_SOORT, or fewer when not that many are left. */
-const maxVoor = (ticket: TicketType) => Math.min(MAX_PER_SOORT, ticket.beschikbaar ?? MAX_PER_SOORT);
+import { formatDatumTijd, formatEuro, formatMunten } from '@/lib/format';
+import { bevestig, meld } from '@/lib/melding';
 
 type TicketsResultaat = { soort: 'ok'; data: EvenementTickets } | { soort: 'geweigerd'; melding: string };
 
@@ -63,8 +47,8 @@ async function laadTickets(evenementId: string): Promise<TicketsResultaat> {
 export default function TicketsKopenScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, error, loading, refreshing, reload, refresh, setData } = useApiData(() => laadTickets(id), [id]);
-  // Chosen number per ticket id; null until the user changes something (then the default below applies).
-  const [aantallen, setAantallen] = useState<Record<number, number> | null>(null);
+  // Chosen number per ticket id: nothing until I choose.
+  const [gekozen, setGekozen] = useState<Record<number, number>>({});
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState<string | null>(null);
 
@@ -95,11 +79,12 @@ export default function TicketsKopenScreen() {
     );
   }
 
-  const { evenement, tickets, verkoop_afgelopen, deelname } = data.data;
-  const verkoopStart = eersteVerkoop(tickets);
-  const kanKopen = evenement.open && !verkoop_afgelopen && !verkoopStart;
+  const { evenement, tickets, verkoop_start, verkoop_afgelopen, wachtrij, deelname } = data.data;
+  const uitverkocht = tickets.length > 0 && tickets.every((t) => t.uitverkocht);
+  const kanKopen = evenement.open && !verkoop_afgelopen && !verkoop_start && !uitverkocht;
+  const aanDeBeurt = kanKopen && wachtrij?.status === 'kiest';
 
-  if (tickets.length === 0) {
+  if (tickets.length === 0 && !verkoop_start && !verkoop_afgelopen) {
     return (
       <Screen gap={20} onRefresh={refresh} refreshing={refreshing}>
         {kop(evenement.naam)}
@@ -109,15 +94,8 @@ export default function TicketsKopenScreen() {
     );
   }
 
-  // Default: one of the cheapest ticket that can be bought now (the list is prijs ascending) while I have none yet.
-  const eersteTeKoop = tickets.find(teKoop);
-  const gekozen: Record<number, number> =
-    aantallen ?? (deelname.heeft_ticket || !kanKopen || !eersteTeKoop ? {} : { [eersteTeKoop.id]: 1 });
-  const zetAantal = (ticketId: number, n: number) => {
-    const ticket = tickets.find((t) => t.id === ticketId);
-    const nieuw = Math.max(0, Math.min(ticket ? maxVoor(ticket) : MAX_PER_SOORT, n));
-    setAantallen({ ...gekozen, [ticketId]: nieuw });
-  };
+  const zetAantal = (ticket: TicketType, n: number) =>
+    setGekozen({ ...gekozen, [ticket.id]: Math.max(0, Math.min(ticket.max ?? 0, n)) });
 
   const bestelling = tickets
     .filter((t) => (gekozen[t.id] ?? 0) > 0)
@@ -127,13 +105,52 @@ export default function TicketsKopenScreen() {
   const totaalCenten = tickets.reduce((som, t) => som + Math.round(Number(t.prijs) * 100) * (gekozen[t.id] ?? 0), 0);
   const inBezit = tickets.reduce((som, t) => som + t.aantal_gekocht, 0);
 
+  const sluitAan = async () => {
+    setBezig(true);
+    setFout(null);
+    setGekozen({});
+    try {
+      await sluitAanInWachtrij(id);
+      setData(await laadTickets(id));
+    } catch (err) {
+      setFout(foutmelding(err, 'Aansluiten lukt niet. Probeer het opnieuw.'));
+      reload();
+    } finally {
+      setBezig(false);
+    }
+  };
+
+  const verlaat = async (titel: string) => {
+    const zeker = await bevestig(
+      titel,
+      'Je plek en je gereserveerde tickets gaan naar de volgende. Wil je toch tickets, dan sluit je achteraan aan.',
+      { bevestigLabel: titel, destructief: true },
+    );
+    if (!zeker) return;
+    try {
+      await verlaatWachtrij(id);
+      setFout(null);
+    } catch (err) {
+      setFout(foutmelding(err));
+    }
+    setGekozen({});
+    reload();
+  };
+
+  /** No longer my turn, or out of the queue: say why, and show what's for sale now. */
+  const vervallen = (reden: string) => {
+    setGekozen({});
+    setFout(reden);
+    reload();
+  };
+
   const afrekenen = async () => {
     if (aantalGekozen === 0) return;
     setBezig(true);
     setFout(null);
     try {
       setData({ soort: 'ok', data: await koopTickets(id, bestelling) });
-      setAantallen({});
+      setGekozen({});
       meld(
         aantalGekozen === 1 ? 'Ticket gekocht' : `${aantalGekozen} tickets gekocht`,
         'Testmodus: er is nog niet echt betaald.',
@@ -142,9 +159,8 @@ export default function TicketsKopenScreen() {
       router.push(`/evenement/${id}/mijn-tickets`);
     } catch (err) {
       setFout(foutmelding(err, 'Afrekenen lukt niet. Probeer het opnieuw.'));
-      // E.g. 409 (sold out meanwhile): show the current numbers left, with my choice capped to them.
+      // E.g. 409, my time is up: show where I am now.
       reload();
-      setAantallen(null);
     } finally {
       setBezig(false);
     }
@@ -156,13 +172,13 @@ export default function TicketsKopenScreen() {
       onRefresh={refresh}
       refreshing={refreshing}
       footer={
-        kanKopen ? (
+        aanDeBeurt ? (
           <View className="flex-row items-center justify-between gap-4">
             <View>
               <Text className="text-sm text-ocean-zacht">
                 {aantalGekozen > 0
                   ? `Totaal · ${aantalGekozen} ${aantalGekozen === 1 ? 'ticket' : 'tickets'}`
-                  : 'Totaal'}
+                  : 'Kies eerst een ticket'}
               </Text>
               <Text className="text-[22px] font-bold text-ocean-tekst">{formatEuro(totaalCenten / 100)}</Text>
             </View>
@@ -174,13 +190,15 @@ export default function TicketsKopenScreen() {
               onPress={() => void afrekenen()}
             />
           </View>
+        ) : kanKopen && !wachtrij ? (
+          <Button title="Tickets kopen" loading={bezig} onPress={() => void sluitAan()} />
         ) : undefined
       }
     >
       {kop(evenement.naam)}
 
       {/* Not "Koop een ticket" when there's nothing to buy, nor "laat je ticket scannen" once the evenement has ended. */}
-      {kanKopen || (deelname.heeft_ticket && !verkoop_afgelopen) ? <DeelnameStatus evenement={evenement} deelname={deelname} /> : null}
+      {(kanKopen && !wachtrij) || (deelname.heeft_ticket && !verkoop_afgelopen) ? <DeelnameStatus evenement={evenement} deelname={deelname} /> : null}
 
       {inBezit > 0 ? (
         <ListRow
@@ -193,6 +211,13 @@ export default function TicketsKopenScreen() {
 
       {fout ? <ErrorBanner message={fout} /> : null}
 
+      {aanDeBeurt ? (
+        <Beurt
+          secondenOver={wachtrij.seconden_over}
+          onVoorbij={() => vervallen('Je tijd is om, dus je tickets zijn weer vrijgegeven. Sluit opnieuw aan om tickets te kopen.')}
+        />
+      ) : null}
+
       {/* Nothing for sale yet, or no more: one clear message instead of the ticket types. */}
       {verkoop_afgelopen ? (
         <EmptyState
@@ -200,11 +225,28 @@ export default function TicketsKopenScreen() {
           title="Dit evenement is afgelopen"
           text={`Het eindigde op ${formatDatumTijd(evenement.eind_datum)}. Je kunt geen tickets meer kopen.`}
         />
-      ) : evenement.open && verkoopStart ? (
+      ) : evenement.open && verkoop_start ? (
         <EmptyState
           icon="ticket"
           title="De ticketverkoop is nog niet gestart"
-          text={`Tickets zijn te koop vanaf ${formatDatumTijd(verkoopStart)}.`}
+          text={`Tickets zijn te koop vanaf ${formatDatumTijd(verkoop_start)}.`}
+        />
+      ) : evenement.open && uitverkocht ? (
+        <EmptyState icon="ticket" title="Uitverkocht" text="Er zijn geen tickets meer voor dit evenement." />
+      ) : kanKopen && wachtrij?.status === 'wacht' ? (
+        <Wachten
+          evenementId={id}
+          plaats={wachtrij.plaats}
+          vraagOver={wachtrij.vraag_over}
+          onKlaar={(nieuw) => {
+            if (nieuw) {
+              setFout(null);
+              reload();
+            } else {
+              vervallen('Je plek in de wachtrij is vervallen. Sluit opnieuw aan om tickets te kopen.');
+            }
+          }}
+          onVerlaat={() => void verlaat('Wachtrij verlaten')}
         />
       ) : (
         <>
@@ -217,10 +259,15 @@ export default function TicketsKopenScreen() {
                 key={ticket.id}
                 ticket={ticket}
                 aantal={gekozen[ticket.id] ?? 0}
-                onAantal={kanKopen && teKoop(ticket) ? (n) => zetAantal(ticket.id, n) : undefined}
+                onAantal={aanDeBeurt && ticket.max ? (n) => zetAantal(ticket, n) : undefined}
               />
             ))}
           </View>
+          {aanDeBeurt ? (
+            <Button title="Stoppen met kopen" variant="secondary" onPress={() => void verlaat('Stoppen met kopen')} />
+          ) : kanKopen ? (
+            <Text className="text-center text-sm text-ocean-zacht">Is het druk? Dan kom je eerst in de wachtrij.</Text>
+          ) : null}
         </>
       )}
     </Screen>
@@ -291,7 +338,7 @@ interface TicketKaartProps {
   ticket: TicketType;
   /** How many I'm about to buy. */
   aantal: number;
-  /** Undefined when it can't be bought (evenement gesloten or ended, uitverkocht or sales not started). */
+  /** Undefined when it can't be bought (not my turn, or uitverkocht). */
   onAantal?: (aantal: number) => void;
 }
 
@@ -321,15 +368,15 @@ function TicketKaart({ ticket, aantal, onAantal }: TicketKaartProps) {
               <Text className="text-sm font-semibold text-ocean-accent">Je hebt er {ticket.aantal_gekocht}</Text>
             </View>
           ) : null}
-          {ticket.beschikbaar === 0 ? (
+          {ticket.uitverkocht ? (
             <Pill label="Uitverkocht" tone="neutral" />
-          ) : ticket.verkoop_start ? (
-            <Text className="text-sm font-semibold text-ocean-geel">Verkoop start {formatDatumTijd(ticket.verkoop_start)}</Text>
-          ) : ticket.beschikbaar !== null && ticket.beschikbaar <= BIJNA_UITVERKOCHT ? (
-            <Text className="text-sm font-semibold text-ocean-geel">Nog {ticket.beschikbaar} over</Text>
+          ) : ticket.over !== null ? (
+            <Text className="text-sm font-semibold text-ocean-geel">Nog {ticket.over} over</Text>
+          ) : ticket.max !== null ? (
+            <Text className="text-sm text-ocean-zacht">Maximaal {ticket.max}</Text>
           ) : null}
         </View>
-        {onAantal ? <Teller naam={ticket.naam} aantal={aantal} onAantal={onAantal} max={maxVoor(ticket)} /> : null}
+        {onAantal ? <Teller naam={ticket.naam} aantal={aantal} onAantal={onAantal} max={ticket.max ?? 0} /> : null}
       </View>
     </View>
   );
@@ -339,12 +386,12 @@ function Teller({
   naam,
   aantal,
   onAantal,
-  max = MAX_PER_SOORT,
+  max,
 }: {
   naam: string;
   aantal: number;
   onAantal: (aantal: number) => void;
-  max?: number;
+  max: number;
 }) {
   return (
     <View className="flex-row items-center gap-2.5">
