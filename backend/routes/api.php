@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\OpwaarderingController;
 use App\Http\Controllers\Api\ProfielController;
 use App\Http\Controllers\Api\TerminalController;
 use App\Http\Controllers\Api\TicketController;
+use App\Http\Controllers\Api\WachtrijController;
 use App\Http\Middleware\EvenementDeelnemer;
 use App\Http\Middleware\EvenementTerminal;
 use App\Http\Middleware\EvenementZichtbaar;
@@ -79,6 +80,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('/evenementen/{id}')->whereNumber('id')->middleware(EvenementZichtbaar::class)->group(function () {
         Route::get('/tickets', [TicketController::class, 'evenement'])->name('evenementen.tickets');
         Route::post('/deelnemen', [EvenementController::class, 'deelnemen'])->name('evenementen.deelnemen');
+        // Asked every 5 to 15 seconds while waiting. Prefixes: see opwaarderingen.show.
+        Route::get('/wachtrij', [WachtrijController::class, 'show'])->middleware('throttle:60,1,wachtrij-status')->name('evenementen.wachtrij');
+        Route::post('/wachtrij', [WachtrijController::class, 'sluitAan'])->middleware('throttle:20,1,wachtrij')->name('evenementen.wachtrij.aansluiten');
+        Route::delete('/wachtrij', [WachtrijController::class, 'verlaat'])->name('evenementen.wachtrij.verlaten');
         Route::post('/tickets/kopen', [BetaalController::class, 'ticketsKopen'])->name('evenementen.tickets.kopen');
         Route::get('/mijn-tickets', [TicketController::class, 'mijnTickets'])->name('evenementen.mijn-tickets');
         Route::post('/mijn-tickets/{ticket}/delen', [TicketController::class, 'delen'])->whereNumber('ticket')->name('evenementen.mijn-tickets.delen');

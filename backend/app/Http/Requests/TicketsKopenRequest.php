@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Ticket;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -23,8 +24,14 @@ class TicketsKopenRequest extends FormRequest
         return [
             'tickets'                 => ['required', 'array', 'min:1', 'max:20'],
             'tickets.*.id'            => ['required', 'integer', 'distinct'],
-            'tickets.*.aantal'        => ['required', 'integer', 'min:1', 'max:10'],
+            'tickets.*.aantal'        => ['required', 'integer', 'min:1', 'max:' . Ticket::HOOGSTE_MAX_PER_BESTELLING],
         ];
+    }
+
+    /** How many I may buy of each type depends on my turn in the wachtrij: BetaalService checks that. */
+    public function messages(): array
+    {
+        return ['tickets.required' => 'Kies eerst een ticket.'];
     }
 
     /**

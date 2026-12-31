@@ -269,21 +269,38 @@ worden."; 403 evenement gesloten. `kaarten.uid` is unique.
   tickets: {
     id: number; naam: string; prijs: string; munten: number | null;
     gekocht: boolean; aantal_gekocht: number;   // how many of this type I have
-    beschikbaar: number | null;                 // still for sale (0 = uitverkocht), null = onbeperkt
-    verkoop_start: string | null;               // when the sales start, null once they have: can be bought now
-  }[];                                          // prijs asc
+    uitverkocht: boolean;                       // how many are left is never sent, except in `over`
+    max: number | null;                         // held for me while it's my turn: the most I can buy; otherwise null
+    over: number | null;                        // the last ones: how many are left, only on my turn and when fewer than max_per_bestelling
+  }[];                                          // prijs asc; only types on sale (and, when it's my turn, only what is held for me or uitverkocht)
+  verkoop_start: string | null;                 // when the first type goes on sale, only while none of them is yet
+  wachtrij: Wachtrij | null;                    // see below; null = not in the queue
   verkoop_afgelopen: boolean;                   // the evenement ended (eind_datum): nothing can be bought any more
   deelname: Deelname;
 }
 ```
 Access: non-blocked deelnemer, ticket holder, or someone who opened the link; otherwise 404. 403 when `heeft_tickets` is false.
 
+**Wachtrij** (one queue per evenement, shared with the website; rules in the backend's `WachtrijService`). Tickets are held for you before you
+choose, so nobody can buy one that isn't there. The first in line gets their turn when every type that is on sale and not sold out has at
+least one free: then the type's `max_per_bestelling` is held for them, or what is left when that's less, for 10 minutes. What they don't buy
+is free again once they have bought, left, or run out of time.
+```ts
+type Wachtrij =
+  | { status: 'wacht'; plaats: number; vraag_over: number }                              // 1 = first; ask again after vraag_over seconds
+  | { status: 'kiest'; seconden_over: number; tickets: { id: number; max: number }[] };  // my turn
+```
+- `POST /evenementen/{id}/wachtrij` → `{ wachtrij }`: joins at the back, or keeps my place. 403 gesloten / not on sale / sold out.
+- `GET /evenementen/{id}/wachtrij` → `{ wachtrij }`: ask again after `vraag_over` seconds while waiting (5 for the first 50, 15 behind them).
+  15 seconds late: skipped, but I keep my place. Not seen for 10 minutes: my place is gone (`null`).
+- `DELETE /evenementen/{id}/wachtrij` → `{ wachtrij: null }`: leaves the queue.
+
 `POST /evenementen/{id}/tickets/kopen` `{ tickets: { id, aantal }[] }` → same shape as `GET /evenementen/{id}/tickets` *(test betaling)*
-Several types and numbers in one go (`aantal` 1–10, each `id` once, max 20 lines). One `gebruiker_ticket` row with its own code per
+Several types and numbers in one go (each `id` once, max 20 lines), only when it's my turn in the wachtrij and at most `max` of each. One `gebruiker_ticket` row with its own code per
 ticket, and its own link to give it to a friend (see "Tickets for friends"). Their munten are credited when each is scanned. Same
 access as the tickets.
 Body line: `{ id: number; aantal: number }`.
-404 a ticket not of this evenement; 403 gesloten / no tickets / sales not started (`verkoop_start`) or over (`verkoop_afgelopen`) / test betalingen off; 409 more than are left; 422 validation.
+404 a ticket not of this evenement; 403 gesloten / no tickets / sales not started or over (`verkoop_afgelopen`) / test betalingen off; 409 not my turn (any more) or more than is held for me; 422 validation.
 
 `GET /evenementen/{id}/mijn-tickets` → the "Mijn tickets" QR screen
 ```ts

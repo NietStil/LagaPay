@@ -12,6 +12,11 @@ class Ticket extends Model
 
     protected $table = 'tickets';
 
+    /** The most an organisator can allow per bestelling, and what a new ticket type starts with. */
+    public const HOOGSTE_MAX_PER_BESTELLING = 100;
+
+    public const STANDAARD_MAX_PER_BESTELLING = 10;
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -20,6 +25,7 @@ class Ticket extends Model
         'naam',
         'munten',
         'capaciteit',
+        'max_per_bestelling',
         'verkoop_start',
     ];
 
@@ -43,6 +49,7 @@ class Ticket extends Model
             'prijs' => 'decimal:2',
             'munten' => 'integer',
             'capaciteit' => 'integer',
+            'max_per_bestelling' => 'integer',
             'verkoop_start' => 'datetime',
         ];
     }

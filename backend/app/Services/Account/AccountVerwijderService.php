@@ -105,6 +105,7 @@ class AccountVerwijderService
         DB::table('sessions')->where('user_id', $id)->delete();
         DB::table('password_reset_tokens')->where('email', $email)->delete();
         DB::table('bekeken_evenementen')->where('gebruiker_id', $id)->delete();
+        DB::table('wachtrij_plekken')->where('gebruiker_id', $id)->delete();
         DB::table('kaart_koppelingen')->where('gebruiker_id', $id)->delete();
         DB::table('terminals')->where('user_id', $id)->delete();
         DB::table('gebruiker_groep')->where('gebruiker_id', $id)->delete();

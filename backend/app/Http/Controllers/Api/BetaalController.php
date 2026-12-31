@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\TicketsKopenRequest;
 use App\Services\Mobiel\BetaalService;
-use App\Services\Mobiel\Exceptions\TicketsUitverkocht;
+use App\Services\Mobiel\Exceptions\BestellingGeweigerd;
 use App\Services\Mobiel\TicketOverzichtService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -19,7 +19,7 @@ class BetaalController extends Controller
     ) {}
 
     /**
-     * Buys several tickets in one go: { tickets: [{ id, aantal }] }. Responds with the tickets screen data (GET /evenementen/{id}/tickets),
+     * Buys several tickets in one go, when it's my turn in the wachtrij: { tickets: [{ id, aantal }] }. Responds with the tickets screen data (GET /evenementen/{id}/tickets),
      * so the app can show the new state.
      */
     public function ticketsKopen(TicketsKopenRequest $request): JsonResponse
@@ -30,7 +30,7 @@ class BetaalController extends Controller
             $this->betaalService->koopTickets($request->user(), $evenement, $request->bestelling());
         } catch (ModelNotFoundException) {
             return response()->json(['message' => 'Ticket niet gevonden.'], 404);
-        } catch (TicketsUitverkocht $e) {
+        } catch (BestellingGeweigerd $e) {
             return response()->json(['message' => $e->getMessage()], 409);
         } catch (\DomainException $e) {
             return response()->json(['message' => $e->getMessage()], 403);

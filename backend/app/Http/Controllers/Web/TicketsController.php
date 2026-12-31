@@ -8,9 +8,9 @@ use App\Models\Evenement;
 use App\Services\Mobiel\BetaalService;
 use App\Services\Mobiel\DeelnameService;
 use App\Services\Mobiel\Exceptions\DeelnameGeweigerd;
-use App\Services\Mobiel\Exceptions\TicketsUitverkocht;
 use App\Services\Mobiel\TicketOverzichtService;
 use App\Services\Mobiel\ToegangService;
+use App\Services\Mobiel\WachtrijService;
 use App\Services\Mobiel\Weergave;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
@@ -31,6 +31,7 @@ class TicketsController extends Controller
         protected BetaalService $betaal,
         protected ToegangService $toegang,
         protected Weergave $weergave,
+        protected WachtrijService $wachtrij,
     ) {}
 
     /** The shared evenement link: tries to open the app, otherwise on to buying tickets here. */
@@ -76,10 +77,37 @@ class TicketsController extends Controller
             'evenement'      => $bekeken['evenement'],
             'deelname'       => $bekeken['deelname'],
             'tickets'        => $tekoop['tickets'] ?? null,
+            'verkoopStart'   => $tekoop['verkoop_start'] ?? null,
+            'wachtrij'       => $tekoop['wachtrij'] ?? null,
             'verkoopAfgelopen' => $tekoop['verkoop_afgelopen'] ?? false,
             'appLink'        => $appLink,
             'kopenUrl'       => route('web.tickets.kopen', $code),
+            'wachtrijUrl'    => route('web.wachtrij', $code),
         ]);
+    }
+
+    /** My place in the queue, as JSON: the page asks for it every few seconds, which is also what keeps my place. */
+    public function wachtrij(Request $request, string $code)
+    {
+        return response()->json(['wachtrij' => $this->wachtrij->status($request->user(), $this->zichtbaarEvenement($request, $code))]);
+    }
+
+    public function sluitAan(Request $request, string $code)
+    {
+        try {
+            $this->wachtrij->sluitAan($request->user(), $this->zichtbaarEvenement($request, $code));
+        } catch (\DomainException $e) {
+            return back()->withErrors(['tickets' => $e->getMessage()]);
+        }
+
+        return redirect()->route('web.tickets', $code);
+    }
+
+    public function verlaat(Request $request, string $code)
+    {
+        $this->wachtrij->verlaat($request->user(), $this->zichtbaarEvenement($request, $code));
+
+        return redirect()->route('web.tickets', $code);
     }
 
     public function kopen(TicketsKopenRequest $request, string $code)
@@ -91,7 +119,7 @@ class TicketsController extends Controller
             $this->betaal->koopTickets($request->user(), $evenement, $bestelling);
         } catch (ModelNotFoundException) {
             return back()->withErrors(['tickets' => 'Ticket niet gevonden.']);
-        } catch (TicketsUitverkocht|\DomainException $e) {
+        } catch (\DomainException $e) {
             return back()->withErrors(['tickets' => $e->getMessage()]);
         }
 

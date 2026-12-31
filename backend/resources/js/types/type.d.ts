@@ -107,6 +107,8 @@ export interface Ticket {
     munten: null | number;
     /** Maximum number of tickets of this type for sale; null = onbeperkt. */
     capaciteit: null | number;
+    /** The most of this type in one bestelling; also what is held for someone whose turn it is in the wachtrij. */
+    max_per_bestelling: number;
     /** From when it can be bought; null = straight away. */
     verkoop_start: null | string;
     gebruikers_count?: number;

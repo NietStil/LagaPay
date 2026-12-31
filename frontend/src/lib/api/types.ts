@@ -183,11 +183,17 @@ export interface TicketType {
   gekocht: boolean;
   /** How many tickets of this type I have. */
   aantal_gekocht: number;
-  /** How many are still for sale (0 = uitverkocht); null = onbeperkt. */
-  beschikbaar: number | null;
-  /** When the ticket sales start, only while they haven't yet; null = can be bought now. */
-  verkoop_start: string | null;
+  uitverkocht: boolean;
+  /** How many are held for me while it's my turn: the most I can buy. null when it isn't my turn. */
+  max: number | null;
+  /** The last ones: how many are left, only while it's my turn and that's fewer than the maximum per bestelling. */
+  over: number | null;
 }
+
+/** My place in the queue for tickets: waiting (1 = first), or my turn with the tickets held for me. */
+export type Wachtrij =
+  | { status: 'wacht'; plaats: number; vraag_over: number }
+  | { status: 'kiest'; seconden_over: number; tickets: { id: number; max: number }[] };
 
 /** One line of a ticket order: this many of this ticket type. */
 export interface TicketBestelregel {
@@ -286,7 +292,12 @@ export interface MuntenLinkResultaat {
 
 export interface EvenementTickets {
   evenement: EvenementBasis;
+  /** Only the types that are on sale. */
   tickets: TicketType[];
+  /** When the first type goes on sale, only while none of them is yet. */
+  verkoop_start: string | null;
+  /** null = not in the queue. */
+  wachtrij: Wachtrij | null;
   /** The evenement has ended: nothing can be bought any more. */
   verkoop_afgelopen: boolean;
   deelname: Deelname;
