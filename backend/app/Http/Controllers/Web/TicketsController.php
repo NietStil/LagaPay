@@ -76,6 +76,7 @@ class TicketsController extends Controller
             'evenement'      => $bekeken['evenement'],
             'deelname'       => $bekeken['deelname'],
             'tickets'        => $tekoop['tickets'] ?? null,
+            'verkoopAfgelopen' => $tekoop['verkoop_afgelopen'] ?? false,
             'appLink'        => $appLink,
             'kopenUrl'       => route('web.tickets.kopen', $code),
         ]);

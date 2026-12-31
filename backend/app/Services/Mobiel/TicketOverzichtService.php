@@ -80,6 +80,8 @@ class TicketOverzichtService {
             ->whereNotIn('id', $deelnames->where('geblokkeerd', true)->pluck('evenement_id'))
             ->where('heeft_tickets', true)
             ->where('open', true)
+            // Not once the ticket sales are over (Evenement::ticketverkoopAfgelopen).
+            ->where('eind_datum', '>', now())
             ->whereDoesntHave('tickets', fn (Builder $query) => $query->whereIn('tickets.id', $this->mijnTicketIds($gebruiker->id)))
             ->withMin('tickets as vanaf_prijs', 'prijs')
             ->get()
@@ -129,12 +131,16 @@ class TicketOverzichtService {
                 'aantal_gekocht' => (int) $ticket->aantal_gekocht,
                 // How many are still for sale (0 = uitverkocht), null = onbeperkt.
                 'beschikbaar'    => $ticket->beschikbaar((int) $ticket->aantal_verkocht),
+                // When the ticket sales start, only while they haven't yet; null = can be bought now.
+                'verkoop_start'  => $ticket->verkoopGestart() ? null : $this->weergave->datum($ticket->verkoop_start),
             ])
             ->all();
 
         return [
             'evenement' => $this->weergave->evenementBasis($evenement),
             'tickets'   => $tickets,
+            // The evenement has ended: nothing can be bought any more.
+            'verkoop_afgelopen' => $evenement->ticketverkoopAfgelopen(),
             'deelname'  => $this->deelname->deelname($gebruiker, $evenement),
         ];
     }

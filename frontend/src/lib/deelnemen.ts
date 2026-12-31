@@ -1,6 +1,7 @@
 // Where an evenement or groep link leads. Used by the deep links (e/[code], g/[code]) and the QR scanner.
 //
-// Evenementen without tickets: the link makes you a deelnemer right away. Evenementen with tickets: you
+// Evenementen without tickets: the link makes you a deelnemer right away, once they have started
+// (before that: 403 `niet_gestart`, whose message is shown). Evenementen with tickets: you
 // first get the tickets screen; scanning your ticket at the entrance makes you a deelnemer (opening the link
 // then opens the evenement). Rules: app-design/API.md, "Deelname".
 

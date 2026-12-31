@@ -119,21 +119,22 @@ My non-blocked evenementen. Open first, then by `start_datum` descending.
 
 `POST /evenementen/bekijk` `{ code }` → `{ evenement: EvenementBasis; deelname: Deelname }`
 Opening an evenement link (deep link / QR). Doesn't make me a deelnemer; stores the view when I'm not one.
-404 unknown code; 403 (DeelnameWeigering) `gesloten` or `geblokkeerd` when I'm not a deelnemer. A deelnemer may open a gesloten evenement.
+404 unknown code; 403 (DeelnameWeigering) `gesloten`, `geblokkeerd` or `niet_gestart` when I'm not a deelnemer. A deelnemer may open a gesloten evenement.
 ```ts
 Deelname = {
   is_deelnemer: boolean;   // non-blocked row in gebruiker_evenement
   heeft_ticket: boolean;   // I hold a ticket for this evenement
   ticket_gescand: boolean; // one of my tickets was scanned at the entrance
-  gestart: boolean;        // start_datum <= now (informational, not a deelname rule)
+  gestart: boolean;        // start_datum <= now (a deelname rule only for an evenement without tickets)
   kan_deelnemen: boolean;  // not a deelnemer yet, and the deelname rules allow it now
 }
 DeelnameWeigering (403 body) = {
   message: string;
-  reden: 'gesloten' | 'geblokkeerd' | 'ticket_nodig' | 'niet_gescand';
+  reden: 'gesloten' | 'geblokkeerd' | 'niet_gestart' | 'ticket_nodig' | 'niet_gescand';
   evenement_id: number;
 }
 ```
+`niet_gestart`: an evenement without tickets can only be joined from its `start_datum` on, with its link, QR code, code or a groep link.
 The app: `is_deelnemer` → open the evenement; `kan_deelnemen` → `POST /evenementen/join`, then open it; otherwise open the tickets screen.
 
 `POST /evenementen/join` `{ code }` → `{ evenement: EvenementBasis }`
@@ -254,7 +255,7 @@ worden."; 403 evenement gesloten. `kaarten.uid` is unique.
     soorten: { naam: string; aantal: number }[];  // per ticket type, prijs asc ("2× Dagticket")
     munten: number;               // included munten of all those tickets
   }[];
-  recent_bekeken: {
+  recent_bekeken: {               // no ticket yet, open, and not ended (then the ticket sales are over)
     id: number; naam: string; start_datum: string; eind_datum: string;
     vanaf_prijs: string | null;  // lowest ticket prijs, null when the evenement has no tickets yet
   }[];
@@ -268,7 +269,10 @@ worden."; 403 evenement gesloten. `kaarten.uid` is unique.
   tickets: {
     id: number; naam: string; prijs: string; munten: number | null;
     gekocht: boolean; aantal_gekocht: number;   // how many of this type I have
+    beschikbaar: number | null;                 // still for sale (0 = uitverkocht), null = onbeperkt
+    verkoop_start: string | null;               // when the sales start, null once they have: can be bought now
   }[];                                          // prijs asc
+  verkoop_afgelopen: boolean;                   // the evenement ended (eind_datum): nothing can be bought any more
   deelname: Deelname;
 }
 ```
@@ -279,7 +283,7 @@ Several types and numbers in one go (`aantal` 1–10, each `id` once, max 20 lin
 ticket, and its own link to give it to a friend (see "Tickets for friends"). Their munten are credited when each is scanned. Same
 access as the tickets.
 Body line: `{ id: number; aantal: number }`.
-404 a ticket not of this evenement; 403 gesloten / no tickets / test betalingen off; 422 validation.
+404 a ticket not of this evenement; 403 gesloten / no tickets / sales not started (`verkoop_start`) or over (`verkoop_afgelopen`) / test betalingen off; 409 more than are left; 422 validation.
 
 `GET /evenementen/{id}/mijn-tickets` → the "Mijn tickets" QR screen
 ```ts

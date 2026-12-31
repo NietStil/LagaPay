@@ -108,6 +108,75 @@ class DashboardRollenTest extends TestCase
             );
     }
 
+    public function test_een_evenement_eindigt_later_dan_het_begint(): void
+    {
+        $organisator = $this->gebruiker('organizator');
+        $maak = fn (string $eind) => $this->actingAs($organisator)->post($this->url('/dashboard/evenementen'), [
+            'naam' => 'Feest', 'start_datum' => '2027-06-05T20:00', 'eind_datum' => $eind,
+            'telefoon_betaling' => false, 'munten_terugstorten' => false, 'munt_prijs' => 1,
+        ]);
+
+        // An earlier day, an earlier time on the same day, and exactly the start.
+        foreach (['2027-06-04T23:00', '2027-06-05T19:59', '2027-06-05T20:00'] as $eind) {
+            $maak($eind)->assertSessionHasErrors(['eind_datum' => 'Het einde moet later zijn dan de start.']);
+        }
+        $this->assertSame(0, Evenement::count());
+
+        $maak('2027-06-05T20:01')->assertSessionHasNoErrors();
+        $this->assertSame(1, Evenement::count());
+    }
+
+    public function test_maximum_en_start_van_de_ticketverkoop_instellen_en_aanpassen(): void
+    {
+        $organisator = $this->gebruiker('organizator');
+        $evenement = Evenement::factory()->create(['gebruiker' => $organisator->id, 'start_datum' => '2027-06-05 20:00']);
+        $url = $this->url("/dashboard/evenementen/{$evenement->id}/tickets");
+        $this->actingAs($organisator);
+
+        $this->post($url, ['naam' => 'Dag', 'prijs' => 10, 'munten' => 0, 'capaciteit' => 5, 'verkoop_start' => '2027-05-02T20:00'])->assertSessionHasNoErrors();
+        $ticket = $evenement->tickets()->sole();
+        $this->assertSame([5, '2027-05-02 20:00'], [$ticket->capaciteit, $ticket->verkoop_start->format('Y-m-d H:i')]);
+
+        $this->put("{$url}/{$ticket->id}", ['capaciteit' => 0, 'verkoop_start' => 'morgenavond?'])->assertSessionHasErrors([
+            'capaciteit'    => 'Het maximum is minstens 1. Laat het leeg voor onbeperkt.',
+            'verkoop_start' => 'Vul een geldige datum en tijd in voor de start van de verkoop.',
+        ]);
+        $this->put("{$url}/{$ticket->id}", ['capaciteit' => 8])->assertSessionHasErrors('verkoop_start');
+        $this->put("{$url}/{$ticket->id}", ['capaciteit' => null, 'verkoop_start' => null])->assertSessionHasNoErrors();
+        $this->assertSame([null, null], [$ticket->fresh()->capaciteit, $ticket->fresh()->verkoop_start]);
+
+        // The sales start at the latest together with the evenement, when making and when changing a ticket type.
+        $teLaat = ['verkoop_start' => 'De verkoop kan niet later starten dan het evenement.'];
+        $this->post($url, ['naam' => 'Laat', 'prijs' => 10, 'munten' => 0, 'verkoop_start' => '2027-06-05T20:01'])->assertSessionHasErrors($teLaat);
+        $this->assertSame(1, $evenement->tickets()->count());
+        $this->put("{$url}/{$ticket->id}", ['capaciteit' => null, 'verkoop_start' => '2027-06-05T20:01'])->assertSessionHasErrors($teLaat);
+        $this->put("{$url}/{$ticket->id}", ['capaciteit' => null, 'verkoop_start' => '2027-06-05T20:00'])->assertSessionHasNoErrors();
+
+        $ticket->gebruikers()->attach([$organisator->id, $this->gebruiker('gebruiker')->id]);
+        $this->put("{$url}/{$ticket->id}", ['capaciteit' => 1, 'verkoop_start' => null])
+            ->assertSessionHasErrors(['capaciteit' => 'Er zijn er al 2 verkocht. Het maximum kan niet lager zijn.']);
+
+        // Someone else's evenement.
+        $this->actingAs($this->gebruiker('organizator'))->put("{$url}/{$ticket->id}", ['capaciteit' => 8, 'verkoop_start' => null])->assertNotFound();
+        $this->assertNull($ticket->fresh()->capaciteit);
+    }
+
+    public function test_een_organisator_verwijdert_alleen_eigen_ticket_types(): void
+    {
+        $organisator = $this->gebruiker('organizator');
+        $eigen = Evenement::factory()->create(['gebruiker' => $organisator->id]);
+        $eigenTicket = $eigen->tickets()->create(['naam' => 'Dag', 'prijs' => 10]);
+        $anderTicket = Evenement::factory()->create()->tickets()->create(['naam' => 'VIP', 'prijs' => 50]);
+        $this->actingAs($organisator);
+
+        // Someone else's ticket type, through my own evenement.
+        $this->delete($this->url("/dashboard/evenementen/{$eigen->id}/tickets/{$anderTicket->id}"))->assertNotFound();
+        $this->assertNotNull($anderTicket->fresh());
+
+        $this->delete($this->url("/dashboard/evenementen/{$eigen->id}/tickets/{$eigenTicket->id}"))->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertNull($eigenTicket->fresh());
+    }
+
     public function test_account_gegevens_en_wachtwoord_wijzigen(): void
     {
         $organisator = $this->gebruiker('organizator', ['email' => 'org@example.com']);

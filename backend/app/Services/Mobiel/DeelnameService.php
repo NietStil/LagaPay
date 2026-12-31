@@ -9,7 +9,8 @@ use App\Services\Mobiel\Exceptions\DeelnameGeweigerd;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Who may become deelnemer of an evenement. Without tickets: anyone with the link while the evenement is open.
+ * Who may become deelnemer of an evenement. Without tickets: anyone with the link while the evenement is open,
+ * from its start_datum on.
  * With tickets: only once one of my tickets was scanned at the entrance (TicketScanService then makes me a
  * deelnemer right away). Until then, opening the link shows the tickets and is remembered in bekeken_evenementen
  * ("Recent bekeken" on the Tickets tab).
@@ -25,7 +26,7 @@ class DeelnameService {
      * Opening an evenement link: the evenement and my deelname status. Doesn't make me a deelnemer.
      *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException unknown code
-     * @throws DeelnameGeweigerd gesloten or geblokkeerd (and I'm not a deelnemer)
+     * @throws DeelnameGeweigerd gesloten, geblokkeerd or (without tickets) not started, and I'm not a deelnemer
      */
     public function bekijk(Gebruiker $gebruiker, string $code): array {
         $evenement = Evenement::metCode($code)->firstOrFail();
@@ -34,8 +35,9 @@ class DeelnameService {
         // A deelnemer may still open a gesloten evenement (e.g. to terugstorten); others get the join answer.
         if (! $feiten['is_deelnemer']) {
             $reden = $this->reden($evenement, $feiten);
-            if ($reden === DeelnameGeweigerd::GESLOTEN || $reden === DeelnameGeweigerd::GEBLOKKEERD) {
-                throw new DeelnameGeweigerd($reden, $evenement->id);
+            // The other redenen are solved on the tickets screen, which the app opens then.
+            if (in_array($reden, [DeelnameGeweigerd::GESLOTEN, DeelnameGeweigerd::GEBLOKKEERD, DeelnameGeweigerd::NIET_GESTART], true)) {
+                throw $this->geweigerd($reden, $evenement);
             }
             $this->onthoudBekeken($gebruiker->id, $evenement->id);
         }
@@ -75,7 +77,7 @@ class DeelnameService {
         $reden = $this->reden($evenement, $feiten);
 
         if ($reden !== null) {
-            $geweigerd = new DeelnameGeweigerd($reden, $evenement->id);
+            $geweigerd = $this->geweigerd($reden, $evenement);
             if ($geweigerd->viaTickets()) {
                 $this->onthoudBekeken($gebruiker->id, $evenement->id);
             }
@@ -111,8 +113,18 @@ class DeelnameService {
         if ($evenement->heeft_tickets && ! $feiten['ticket_gescand']) {
             return $feiten['heeft_ticket'] ? DeelnameGeweigerd::NIET_GESCAND : DeelnameGeweigerd::TICKET_NODIG;
         }
+        // With tickets the scan at the entrance decides, also before the start.
+        if (! $evenement->heeft_tickets && ! $this->gestart($evenement)) {
+            return DeelnameGeweigerd::NIET_GESTART;
+        }
 
         return null;
+    }
+
+    protected function geweigerd(string $reden, Evenement $evenement): DeelnameGeweigerd {
+        return new DeelnameGeweigerd($reden, $evenement->id, $reden === DeelnameGeweigerd::NIET_GESTART
+            ? 'Je kunt meedoen vanaf ' . $evenement->start_datum->format('d-m-Y \\o\\m H:i') . '.'
+            : '');
     }
 
     protected function gestart(Evenement $evenement): bool {

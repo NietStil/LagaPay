@@ -29,10 +29,12 @@ class EvenementController extends Controller {
         $validated = $request->validate([
             'naam'                => 'required|string|max:255',
             'start_datum'         => 'required|date',
-            'eind_datum'          => 'required|date|after_or_equal:start_datum',
+            'eind_datum'          => 'required|date|after:start_datum',
             'telefoon_betaling'   => 'required|boolean',
             'munten_terugstorten' => 'required|boolean',
             'munt_prijs'          => 'required|numeric|min:0|max:99999999.99',
+        ], [
+            'eind_datum.after' => 'Het einde moet later zijn dan de start.',
         ]);
 
         try {
@@ -121,7 +123,7 @@ class EvenementController extends Controller {
 
     public function removeTicket($evenement_id, $id) {
         try {
-            $this->ticketService->removeTicket($id);
+            $this->ticketService->removeTicket($evenement_id, $id);
             return back()->with('success', 'Ticket succesvol verwijderd.');
         } catch (\Throwable $e) {
             return back()->withErrors(['error' => $e->getMessage()]);

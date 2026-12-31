@@ -386,9 +386,9 @@ class MobielApiTest extends TestCase
         Sanctum::actingAs($nieuw);
 
         // One left: still tickets. None left: open for everyone again.
-        $service->removeTicket($dag->id);
+        $service->removeTicket($evenement->id, $dag->id);
         $join()->assertForbidden();
-        $service->removeTicket($weekend->id);
+        $service->removeTicket($evenement->id, $weekend->id);
         $join()->assertOk();
     }
 
@@ -473,8 +473,20 @@ class MobielApiTest extends TestCase
     {
         $ik = $this->inloggen();
 
-        // Without tickets the link still makes me a deelnemer right away.
-        $vrij = $this->evenement(['heeft_tickets' => false, 'code' => 'ZONDER-TICKETS1', 'start_datum' => now()->addWeek()]);
+        // Without tickets the link makes me a deelnemer right away, but only from the start on (also through a groep).
+        $this->travelTo('2027-06-05 19:59:00');
+        $vrij = $this->evenement(['heeft_tickets' => false, 'code' => 'ZONDER-TICKETS1', 'start_datum' => '2027-06-05 20:00', 'eind_datum' => '2027-06-06 02:00']);
+        Groep::factory()->create(['evenement_id' => $vrij->id, 'code' => 'VROEGE-GROEP']);
+        foreach (['/evenementen/bekijk' => 'ZONDER-TICKETS1', '/evenementen/join' => 'ZONDER-TICKETS1', '/groepen/join' => 'VROEGE-GROEP'] as $pad => $code) {
+            $this->postJson($this->url($pad), ['code' => $code])->assertForbidden()->assertExactJson([
+                'message'      => 'Dit evenement is nog niet begonnen. Je kunt meedoen vanaf 05-06-2027 om 20:00.',
+                'reden'        => 'niet_gestart',
+                'evenement_id' => $vrij->id,
+            ]);
+        }
+        $this->assertDatabaseMissing('gebruiker_evenement', ['gebruiker_id' => $ik->id, 'evenement_id' => $vrij->id]);
+
+        $this->travelTo('2027-06-05 20:00:00');
         $this->postJson($this->url('/evenementen/bekijk'), ['code' => 'ZONDER-TICKETS1'])
             ->assertOk()
             ->assertJsonPath('deelname.kan_deelnemen', true);
@@ -700,7 +712,7 @@ class MobielApiTest extends TestCase
             ->assertExactJson(['message' => 'Dit evenement heeft geen tickets.']);
     }
 
-    public function test_tickets_kopen_tot_de_capaciteit_en_tickets_toevoegen(): void
+    public function test_tickets_kopen_tot_het_maximum_en_het_maximum_aanpassen(): void
     {
         config(['lagapay.is_local' => true]);
         $ik = $this->inloggen();
@@ -743,21 +755,68 @@ class MobielApiTest extends TestCase
         // Onbeperkt keeps selling.
         $this->postJson($url, ['tickets' => [['id' => $dag->id, 'aantal' => 10]]])->assertOk()->assertJsonPath('tickets.0.beschikbaar', null);
 
-        // The organisator adds 5 tickets: 5 for sale again.
-        $service->voegCapaciteitToe($evenement->id, $weekend->id, 5);
-        $this->assertSame(8, $weekend->fresh()->capaciteit);
+        // The organisator raises the maximum to 8: 5 for sale again.
+        $service->wijzigVerkoop($evenement->id, $weekend->id, 8, null);
         $this->getJson($this->url("/evenementen/{$evenement->id}/tickets"))->assertJsonPath('tickets.1.beschikbaar', 5);
         $this->postJson($url, ['tickets' => [['id' => $weekend->id, 'aantal' => 5]]])->assertOk()->assertJsonPath('tickets.1.beschikbaar', 0);
 
-        // Adding to an onbeperkt type, or to a type of another evenement, isn't possible.
+        // Never lower than what's sold; exactly that many stops the sales.
         try {
-            $service->voegCapaciteitToe($evenement->id, $dag->id, 5);
-            $this->fail('An onbeperkt ticket type got capaciteit.');
-        } catch (\DomainException) {
+            $service->wijzigVerkoop($evenement->id, $dag->id, 9, null);
+            $this->fail('The maximum went below what was sold.');
+        } catch (\DomainException $e) {
+            $this->assertSame('Er zijn er al 10 verkocht. Het maximum kan niet lager zijn.', $e->getMessage());
             $this->assertNull($dag->fresh()->capaciteit);
         }
+        // An onbeperkt type can get a maximum later, and lose it again.
+        $service->wijzigVerkoop($evenement->id, $dag->id, 10, null);
+        $this->postJson($url, ['tickets' => [['id' => $dag->id, 'aantal' => 1]]])->assertStatus(409)->assertExactJson(['message' => 'Dag is uitverkocht.']);
+        $service->wijzigVerkoop($evenement->id, $dag->id, null, null);
+        $this->postJson($url, ['tickets' => [['id' => $dag->id, 'aantal' => 1]]])->assertOk();
+
+        // Not through another evenement.
         $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
-        $service->voegCapaciteitToe($this->evenement(['heeft_tickets' => true])->id, $weekend->id, 5);
+        $service->wijzigVerkoop($this->evenement(['heeft_tickets' => true])->id, $weekend->id, 50, null);
+    }
+
+    public function test_tickets_zijn_pas_te_koop_vanaf_de_start_van_de_verkoop(): void
+    {
+        config(['lagapay.is_local' => true]);
+        $this->travelTo('2027-05-01 12:00:00');
+        $ik = $this->inloggen();
+        $evenement = $this->evenement(['code' => 'VERKOOP-START-1', 'start_datum' => '2027-06-01 20:00', 'eind_datum' => '2027-06-02 02:00']);
+        $service = app(TicketService::class);
+        $nu = $service->addTicket($evenement->id, ['naam' => 'Nu', 'prijs' => 10]);
+        $later = $service->addTicket($evenement->id, ['naam' => 'Later', 'prijs' => 20, 'verkoop_start' => '2027-05-02T20:00']);
+
+        $this->postJson($this->url('/evenementen/bekijk'), ['code' => 'VERKOOP-START-1'])->assertOk();
+        $lijst = $this->url("/evenementen/{$evenement->id}/tickets");
+        $koopLater = fn () => $this->postJson("{$lijst}/kopen", ['tickets' => [['id' => $nu->id, 'aantal' => 1], ['id' => $later->id, 'aantal' => 1]]]);
+
+        // One minute before: shown with its start, but refused, and nothing of the order is booked.
+        $this->travelTo('2027-05-02 19:59:00');
+        $this->getJson($lijst)->assertOk()
+            ->assertJsonPath('tickets.0.verkoop_start', null)
+            ->assertJsonPath('tickets.1.verkoop_start', '2027-05-02T20:00:00+02:00');
+        $koopLater()->assertForbidden()->assertExactJson(['message' => 'De verkoop van Later start op 02-05-2027 om 20:00.']);
+        $this->assertSame(0, DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->count());
+
+        $this->travelTo('2027-05-02 20:00:00');
+        $this->getJson($lijst)->assertJsonPath('tickets.1.verkoop_start', null);
+        $koopLater()->assertOk()->assertJsonPath('tickets.1.aantal_gekocht', 1);
+
+        // Moving the start to later stops the sales again.
+        $service->wijzigVerkoop($evenement->id, $later->id, null, '2027-05-10T09:00');
+        $koopLater()->assertForbidden();
+
+        // The sales stop when the evenement ends, though it's still open. Until then buying works, also during it.
+        $this->travelTo('2027-06-02 01:59:00');
+        $this->getJson($lijst)->assertJsonPath('verkoop_afgelopen', false);
+        $koopLater()->assertOk();
+        $this->travelTo('2027-06-02 02:00:00');
+        $this->getJson($lijst)->assertOk()->assertJsonPath('verkoop_afgelopen', true);
+        $koopLater()->assertForbidden()->assertExactJson(['message' => 'De ticketverkoop is afgelopen.']);
+        $this->assertSame(4, DB::table('gebruiker_ticket')->where('gebruiker_id', $ik->id)->count());
     }
 
     public function test_elk_ticket_kan_met_een_eigen_link_naar_een_vriend(): void
@@ -1276,12 +1335,19 @@ class MobielApiTest extends TestCase
         $response->assertJsonPath('recent_bekeken.0.vanaf_prijs', null)
             ->assertJsonPath('recent_bekeken.1.vanaf_prijs', '25.00');
 
+        // Ended, so the ticket sales are over: gone from the list, though it's still open. A ticket I have stays.
+        $ouder->update(['eind_datum' => now()->addMinute()]);
+        $this->assertCount(2, $this->getJson($this->url('/tickets'))->json('recent_bekeken'));
+        $ouder->update(['eind_datum' => now()]);
+        $response = $this->getJson($this->url('/tickets'))->assertJsonCount(2, 'gekocht');
+        $this->assertSame([$zonderTickets->id], array_column($response->json('recent_bekeken'), 'id'));
+
         $this->getJson($this->url("/evenementen/{$metTicket->id}/tickets"))
             ->assertOk()
             ->assertJsonPath('evenement.id', $metTicket->id)
             ->assertJsonPath('tickets', [
-                ['id' => $dagticket->id, 'naam' => 'Dagticket', 'prijs' => '25.00', 'munten' => null, 'gekocht' => true, 'aantal_gekocht' => 1, 'beschikbaar' => null],
-                ['id' => $gekocht->id, 'naam' => 'Weekend', 'prijs' => '40.00', 'munten' => 5, 'gekocht' => true, 'aantal_gekocht' => 2, 'beschikbaar' => null],
+                ['id' => $dagticket->id, 'naam' => 'Dagticket', 'prijs' => '25.00', 'munten' => null, 'gekocht' => true, 'aantal_gekocht' => 1, 'beschikbaar' => null, 'verkoop_start' => null],
+                ['id' => $gekocht->id, 'naam' => 'Weekend', 'prijs' => '40.00', 'munten' => 5, 'gekocht' => true, 'aantal_gekocht' => 2, 'beschikbaar' => null, 'verkoop_start' => null],
             ])
             ->assertJsonPath('deelname', ['is_deelnemer' => true, 'heeft_ticket' => true, 'ticket_gescand' => true, 'gestart' => true, 'kan_deelnemen' => false]);
 
@@ -1397,7 +1463,7 @@ class MobielApiTest extends TestCase
 
     private function evenement(array $attributen = []): Evenement
     {
-        return Evenement::factory()->create($attributen + ['open' => true, 'heeft_tickets' => false, 'munt_prijs' => 2.25]);
+        return Evenement::factory()->create($attributen + ['open' => true, 'heeft_tickets' => false, 'munt_prijs' => 2.25, 'start_datum' => now()->subDay()]);
     }
 
     private function deelnemer(Gebruiker $gebruiker, Evenement $evenement, bool $geblokkeerd = false, $bijgewerkt = null): void

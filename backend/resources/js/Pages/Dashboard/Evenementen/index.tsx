@@ -18,6 +18,13 @@ function overDagen(datum: string): string {
     return dagen === 1 ? 'morgen' : `over ${dagen} dagen`;
 }
 
+/** One minute after `start` (the value of a datetime-local input): the earliest end. Empty while there's no valid start. */
+function vroegsteEind(start: string): string {
+    // Read and written as UTC, so the clock time stays as typed, also around the change to summer or winter time.
+    const tijd = new Date(`${start}Z`).getTime();
+    return Number.isNaN(tijd) ? '' : new Date(tijd + 60_000).toISOString().slice(0, 16);
+}
+
 /** The line under a name in the list. */
 function wanneer(evenement: Evenement): string {
     const status = evenementStatus(evenement);
@@ -159,6 +166,9 @@ export default function Evenementen({ evenementen = [] }: Props) {
         munten_terugstorten: false,
         munt_prijs: '',
     });
+
+    const minEind = vroegsteEind(form.data.start_datum);
+    const eindTeVroeg = form.data.eind_datum !== '' && form.data.eind_datum < minEind;
 
     /** A click on an empty day in the kalender: the Nieuw evenement form, starting that day at 12:00. */
     const nieuwOpDag = (dag: Date) => {
@@ -323,11 +333,14 @@ export default function Evenementen({ evenementen = [] }: Props) {
                                 <input
                                     type="datetime-local"
                                     value={form.data.eind_datum}
+                                    min={minEind || undefined}
                                     onChange={(e) => form.setData('eind_datum', e.target.value)}
                                     className={inputClass}
                                     required
                                 />
-                                {form.errors.eind_datum && <p className="text-xs text-rose-300">{form.errors.eind_datum}</p>}
+                                {(eindTeVroeg || form.errors.eind_datum) && (
+                                    <p className="text-xs text-rose-300">{eindTeVroeg ? 'Het einde moet later zijn dan de start.' : form.errors.eind_datum}</p>
+                                )}
                             </div>
                         </div>
 

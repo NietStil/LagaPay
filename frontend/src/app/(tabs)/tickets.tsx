@@ -1,5 +1,5 @@
 // Tickets tab, same style as the Evenementen tab: my tickets as equal cards with a tear line (Gekocht, Geweest) and
-// evenementen without a ticket as plain rows (Nog geen ticket). "Toevoegen" (QR code or evenement code) is on top, to buy tickets.
+// evenementen without a ticket as plain rows (Bekeken evenementen). "Toevoegen" (QR code or evenement code) is on top, to buy tickets.
 
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -57,7 +57,7 @@ export default function TicketsScreen() {
           </RijSectie>
         ) : null}
         {data.recent_bekeken.length > 0 ? (
-          <RijSectie titel="Nog geen ticket">
+          <RijSectie titel="Bekeken evenementen">
             {data.recent_bekeken.map((evenement) => (
               <RecentRij key={evenement.id} evenement={evenement} />
             ))}
