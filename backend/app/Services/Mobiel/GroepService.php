@@ -94,7 +94,7 @@ class GroepService {
      * Joins the groep with this code and adds me as deelnemer of its evenement (same rules as the evenement join).
      *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException unknown code
-     * @throws DeelnameGeweigerd evenement gesloten, gebruiker geblokkeerd, or (with tickets) no ticket / not started
+     * @throws DeelnameGeweigerd evenement gesloten, gebruiker geblokkeerd, no scanned ticket (with tickets) or not started (without)
      * @throws GroepConflictException already in another groep of the evenement
      */
     public function join(Gebruiker $gebruiker, string $code): Groep {

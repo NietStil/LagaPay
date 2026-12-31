@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { androidLink, apparaat, type Apparaat } from '../../Components/Web/appLink';
-import WebLayout, { EvenementBasis, EvenementKop } from '../../Components/Web/WebLayout';
+import WebLayout, { EvenementBasis, EvenementKop, datum } from '../../Components/Web/WebLayout';
 
 interface EvenementLinkProps {
     evenement: EvenementBasis;
@@ -78,7 +78,9 @@ export default function EvenementLink({ evenement, appLink, androidPackage, tick
                                 ? 'Heb je de LagaPay-app? Open het evenement daar. Geen app? Koop je tickets hier online, je hebt alleen een account nodig.'
                                 : !evenement.open
                                   ? 'Dit evenement is gesloten. Je kunt geen tickets meer kopen.'
-                                  : 'Dit evenement heeft geen tickets. Doe mee via de LagaPay-app.'}
+                                  : evenement.start_datum && new Date(evenement.start_datum) > new Date()
+                                    ? `Dit evenement is nog niet begonnen. Je kunt meedoen via de LagaPay-app vanaf ${datum(evenement.start_datum)}.`
+                                    : 'Dit evenement heeft geen tickets. Doe mee via de LagaPay-app.'}
                         </p>
                     )}
 

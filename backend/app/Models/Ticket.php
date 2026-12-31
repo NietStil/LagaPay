@@ -20,6 +20,7 @@ class Ticket extends Model
         'naam',
         'munten',
         'capaciteit',
+        'verkoop_start',
     ];
 
     /**
@@ -42,6 +43,7 @@ class Ticket extends Model
             'prijs' => 'decimal:2',
             'munten' => 'integer',
             'capaciteit' => 'integer',
+            'verkoop_start' => 'datetime',
         ];
     }
 
@@ -55,6 +57,12 @@ class Ticket extends Model
         $verkocht ??= $this->gebruikers()->count();
 
         return max(0, $this->capaciteit - $verkocht);
+    }
+
+    /** Whether the ticket sales have started; without a verkoop_start they have straight away. */
+    public function verkoopGestart(): bool
+    {
+        return $this->verkoop_start === null || $this->verkoop_start <= now();
     }
 
     public function evenement(): BelongsTo

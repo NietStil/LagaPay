@@ -83,6 +83,15 @@ class Evenement extends Model
         ];
     }
 
+    /**
+     * The ticket sales stop by themselves when the evenement ends, also while it's still open. Not a setting: the
+     * dashboard doesn't show it.
+     */
+    public function ticketverkoopAfgelopen(): bool
+    {
+        return $this->eind_datum <= now();
+    }
+
     public function link(): BelongsTo
     {
         return $this->belongsTo(Link::class, 'link_id');

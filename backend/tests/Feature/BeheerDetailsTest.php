@@ -188,8 +188,11 @@ class BeheerDetailsTest extends TestCase
     {
         $admin = $this->gebruiker('admin');
         $lisa = $this->gebruiker('gebruiker', ['voornaam' => 'Lisa', 'email' => 'lisa@example.com']);
-        $groep = Groep::factory()->create(['naam' => 'De Vrienden']);
-        Groep::factory()->create(['naam' => 'Anderen']);
+        // A fixed organisator: the evenementen of these groepen sort after Anna's and Bram's below.
+        $zara = $this->gebruiker('organizator', ['voornaam' => 'Zara']);
+        $groepEvenement = Evenement::factory()->create(['gebruiker' => $zara->id]);
+        $groep = Groep::factory()->create(['naam' => 'De Vrienden', 'evenement_id' => $groepEvenement->id]);
+        Groep::factory()->create(['naam' => 'Anderen', 'evenement_id' => $groepEvenement->id]);
         $groep->gebruikers()->attach($lisa->id);
 
         $this->actingAs($admin)->get($this->url('/beheer/groepen?zoek=lisa@example'))

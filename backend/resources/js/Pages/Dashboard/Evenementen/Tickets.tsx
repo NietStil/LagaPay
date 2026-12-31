@@ -8,6 +8,74 @@ interface SelectedEvenementProps {
     setPage: (number: any) => void;
 }
 
+/** The clock time an organisator types is Dutch time (config app.timezone), also when their computer is set to another one. */
+const TIJDZONE = 'Europe/Amsterdam';
+
+/** An ISO date as the value of a datetime-local input. */
+const voorInvoer = (iso: string | null) =>
+    iso ? new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'short', timeZone: TIJDZONE }).format(new Date(iso)).replace(' ', 'T') : '';
+
+/** "za 5 jun 2027, 20:00" */
+const moment = (iso: string) =>
+    new Intl.DateTimeFormat('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TIJDZONE }).format(new Date(iso));
+
+/** Both as the value of a datetime-local input, so they compare as text. Empty = not set. */
+const startTeLaat = (verkoopStart: string, laatsteStart: string) => verkoopStart !== '' && laatsteStart !== '' && verkoopStart > laatsteStart;
+
+const invoerKlasse =
+    'w-full px-3.5 py-2.5 bg-ocean-bg border border-ocean-rand rounded-xl text-sm text-ocean-tekst focus:outline-none focus:border-ocean-accent';
+
+/** The maximum and the start of the ticket sales; the same two fields when making and when changing a ticket type. */
+function VerkoopVelden({ capaciteit, setCapaciteit, verkoopStart, setVerkoopStart, minimum = 1, laatsteStart }: {
+    capaciteit: string;
+    setCapaciteit: (waarde: string) => void;
+    verkoopStart: string;
+    setVerkoopStart: (waarde: string) => void;
+    minimum?: number;
+    /** The start of the evenement: the sales can't start later. */
+    laatsteStart: string;
+}) {
+    return (
+        <>
+            <div className="space-y-1.5">
+                <label htmlFor="ticket-maximum" className="text-xs font-semibold text-ocean-zacht uppercase tracking-wider">
+                    Maximum aantal (Optioneel)
+                </label>
+                <input
+                    id="ticket-maximum"
+                    type="number"
+                    min={minimum}
+                    step={1}
+                    value={capaciteit}
+                    onChange={(e) => setCapaciteit(e.target.value)}
+                    placeholder="Leeg = onbeperkt"
+                    className={invoerKlasse}
+                />
+                <p className="text-xs text-ocean-zacht">Hoeveel er in totaal verkocht mogen worden. Je kunt dit later aanpassen.</p>
+            </div>
+
+            <div className="space-y-1.5">
+                <label htmlFor="ticket-verkoop-start" className="text-xs font-semibold text-ocean-zacht uppercase tracking-wider">
+                    Start verkoop (Optioneel)
+                </label>
+                <input
+                    id="ticket-verkoop-start"
+                    type="datetime-local"
+                    value={verkoopStart}
+                    max={laatsteStart || undefined}
+                    onChange={(e) => setVerkoopStart(e.target.value)}
+                    className={invoerKlasse}
+                />
+                {startTeLaat(verkoopStart, laatsteStart) ? (
+                    <p className="text-xs text-rose-300">De verkoop kan niet later starten dan het evenement.</p>
+                ) : (
+                    <p className="text-xs text-ocean-zacht">Vanaf wanneer dit ticket te koop is. Leeg = meteen.</p>
+                )}
+            </div>
+        </>
+    );
+}
+
 export default function Tickets({ evenement }: SelectedEvenementProps) {
     const [showAddModal, setShowAddModal] = useState(false);
 
@@ -17,11 +85,26 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
     const [formMunten, setFormMunten] = useState('');
     const [formCapaciteit, setFormCapaciteit] = useState('');
 
-    // "Tickets toevoegen": the ticket type whose capaciteit is being raised, and by how many
-    const [toevoegenTicket, setToevoegenTicket] = useState<Ticket | null>(null);
-    const [formExtra, setFormExtra] = useState('');
+    const [formVerkoopStart, setFormVerkoopStart] = useState('');
+
+    // "Aanpassen": the ticket type whose maximum and start of the sales are being changed
+    const [aanpassenTicket, setAanpassenTicket] = useState<Ticket | null>(null);
+    const [nieuwMaximum, setNieuwMaximum] = useState('');
+    const [nieuweStart, setNieuweStart] = useState('');
+
+    // The first thing the server refused in the open window
+    const [fout, setFout] = useState<string | null>(null);
+    const toonFout = (fouten: Record<string, string>) => setFout(Object.values(fouten)[0] ?? null);
+
+    const openAanpassen = (ticket: Ticket) => {
+        setFout(null);
+        setNieuwMaximum(ticket.capaciteit === null ? '' : String(ticket.capaciteit));
+        setNieuweStart(voorInvoer(ticket.verkoop_start));
+        setAanpassenTicket(ticket);
+    };
 
     const tickets: Ticket[] = evenement.tickets || [];
+    const laatsteStart = voorInvoer(evenement.start_datum as string | null);
 
     const handleStoreTicket = () => {
         if (!formNaam.trim()) return;
@@ -31,28 +114,31 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
             prijs: formPrijs === '' ? 0 : Number(formPrijs),
             munten: formMunten === '' ? 0 : Number(formMunten),
             capaciteit: formCapaciteit === '' ? null : Number(formCapaciteit),
+            verkoop_start: formVerkoopStart || null,
         }, {
             preserveScroll: true,
+            onError: toonFout,
             onSuccess: () => {
                 setShowAddModal(false);
                 setFormNaam('');
                 setFormPrijs('');
                 setFormMunten('');
                 setFormCapaciteit('');
+                setFormVerkoopStart('');
             }
         });
     };
 
-    const handleCapaciteitToevoegen = () => {
-        const extra = Number(formExtra);
-        if (!toevoegenTicket || !Number.isInteger(extra) || extra < 1) return;
+    const handleAanpassen = () => {
+        if (!aanpassenTicket) return;
 
-        router.post(`/dashboard/evenementen/${evenement.id}/tickets/${toevoegenTicket.id}/capaciteit`, { extra }, {
+        router.put(`/dashboard/evenementen/${evenement.id}/tickets/${aanpassenTicket.id}`, {
+            capaciteit: nieuwMaximum === '' ? null : Number(nieuwMaximum),
+            verkoop_start: nieuweStart || null,
+        }, {
             preserveScroll: true,
-            onSuccess: () => {
-                setToevoegenTicket(null);
-                setFormExtra('');
-            }
+            onError: toonFout,
+            onSuccess: () => setAanpassenTicket(null),
         });
     };
 
@@ -85,7 +171,7 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
                     </div>
 
                     <button
-                        onClick={() => setShowAddModal(true)}
+                        onClick={() => { setFout(null); setShowAddModal(true); }}
                         className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-ocean-accent hover:bg-ocean-accent/85 text-ocean-bg font-semibold text-sm transition-all shadow-md shrink-0"
                     >
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -174,28 +260,35 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
                                             </span>
                                         </div>
 
-                                        {ticket.capaciteit !== null && (
-                                            <div className="flex items-center justify-between gap-3 pt-3 border-t border-ocean-lijn/80">
-                                                {userCount >= ticket.capaciteit ? (
-                                                    <span className="px-2.5 py-1 rounded-lg bg-rose-300/10 text-rose-300 border border-rose-300/50 font-bold text-xs">
-                                                        Uitverkocht
-                                                    </span>
-                                                ) : (
-                                                    <span className="text-xs text-ocean-zacht">
-                                                        Nog <span className="font-bold text-ocean-tekst">{ticket.capaciteit - userCount}</span> beschikbaar
-                                                    </span>
-                                                )}
-                                                <button
-                                                    onClick={() => { setToevoegenTicket(ticket); setFormExtra(''); }}
-                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ocean-lijn hover:bg-ocean-lijn text-ocean-tekst font-semibold text-xs transition-colors border border-ocean-lijn/60"
-                                                >
-                                                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                                                    </svg>
-                                                    Tickets toevoegen
-                                                </button>
+                                        {ticket.verkoop_start && (
+                                            <div className="flex items-center justify-between gap-3 text-sm pt-3 border-t border-ocean-lijn/80">
+                                                <span className="text-xs font-semibold text-ocean-zacht uppercase tracking-wider">Verkoop start</span>
+                                                <span className={`text-right font-semibold ${new Date(ticket.verkoop_start) > new Date() ? 'text-ocean-geel' : 'text-ocean-tekst'}`}>
+                                                    {moment(ticket.verkoop_start)}
+                                                </span>
                                             </div>
                                         )}
+
+                                        <div className="flex items-center justify-between gap-3 pt-3 border-t border-ocean-lijn/80">
+                                            {ticket.capaciteit === null ? (
+                                                <span />
+                                            ) : userCount >= ticket.capaciteit ? (
+                                                <span className="px-2.5 py-1 rounded-lg bg-rose-300/10 text-rose-300 border border-rose-300/50 font-bold text-xs">
+                                                    Uitverkocht
+                                                </span>
+                                            ) : (
+                                                <span className="text-xs text-ocean-zacht">
+                                                    Nog <span className="font-bold text-ocean-tekst">{ticket.capaciteit - userCount}</span> beschikbaar
+                                                </span>
+                                            )}
+                                            <button
+                                                onClick={() => openAanpassen(ticket)}
+                                                aria-label={`${ticket.naam} aanpassen`}
+                                                className="px-3 py-1.5 rounded-lg bg-ocean-lijn text-ocean-tekst font-semibold text-xs transition-colors border border-ocean-lijn/60 hover:border-ocean-accent"
+                                            >
+                                                Aanpassen
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             );
@@ -260,21 +353,14 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
                                     </div>
                                 </div>
 
-                                <div className="space-y-1.5">
-                                    <label className="text-xs font-semibold text-ocean-zacht uppercase tracking-wider">
-                                        Aantal tickets (Optioneel)
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        step={1}
-                                        value={formCapaciteit}
-                                        onChange={(e) => setFormCapaciteit(e.target.value)}
-                                        placeholder="Leeg = onbeperkt"
-                                        className="w-full px-3.5 py-2.5 bg-ocean-bg border border-ocean-rand rounded-xl text-sm text-ocean-tekst focus:outline-none focus:border-ocean-accent"
-                                    />
-                                    <p className="text-xs text-ocean-zacht">Hoeveel er in totaal verkocht mogen worden. Je kunt later tickets toevoegen.</p>
-                                </div>
+                                <VerkoopVelden
+                                    capaciteit={formCapaciteit}
+                                    setCapaciteit={setFormCapaciteit}
+                                    verkoopStart={formVerkoopStart}
+                                    setVerkoopStart={setFormVerkoopStart}
+                                    laatsteStart={laatsteStart}
+                                />
+                                {fout && <p className="text-xs text-rose-300">{fout}</p>}
                             </div>
 
                             <div className="flex items-center justify-end gap-3 pt-4 border-t border-ocean-lijn">
@@ -286,7 +372,8 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
                                 </button>
                                 <button
                                     onClick={handleStoreTicket}
-                                    className="px-4 py-2 rounded-xl bg-ocean-accent hover:bg-ocean-accent/85 text-ocean-bg font-semibold text-xs"
+                                    disabled={startTeLaat(formVerkoopStart, laatsteStart)}
+                                    className="px-4 py-2 rounded-xl bg-ocean-accent hover:bg-ocean-accent/85 disabled:opacity-50 text-ocean-bg font-semibold text-xs"
                                 >
                                     Opslaan
                                 </button>
@@ -295,53 +382,46 @@ export default function Tickets({ evenement }: SelectedEvenementProps) {
                     </div>
                 )}
 
-                {/* Tickets toevoegen Modal */}
-                {toevoegenTicket && toevoegenTicket.capaciteit !== null && (
+                {/* Aanpassen Modal */}
+                {aanpassenTicket && (
                     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
                         <div className="bg-ocean-vlak border border-ocean-lijn rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
                             <div className="flex items-center justify-between pb-3 border-b border-ocean-lijn">
-                                <h3 className="text-lg font-bold text-ocean-tekst">Tickets toevoegen &mdash; {toevoegenTicket.naam}</h3>
+                                <h3 className="text-lg font-bold text-ocean-tekst">{aanpassenTicket.naam} aanpassen</h3>
                                 <button
-                                    onClick={() => setToevoegenTicket(null)}
+                                    onClick={() => setAanpassenTicket(null)}
+                                    aria-label="Sluiten"
                                     className="text-ocean-zacht hover:text-ocean-tekst p-1 rounded-lg bg-ocean-lijn"
                                 >
                                     &times;
                                 </button>
                             </div>
 
-                            <div className="space-y-1.5 text-sm">
-                                <label className="text-xs font-semibold text-ocean-zacht uppercase tracking-wider">
-                                    Hoeveel extra tickets
-                                </label>
-                                <input
-                                    type="number"
-                                    min={1}
-                                    step={1}
-                                    autoFocus
-                                    value={formExtra}
-                                    onChange={(e) => setFormExtra(e.target.value)}
-                                    placeholder="Bijv. 50"
-                                    className="w-full px-3.5 py-2.5 bg-ocean-bg border border-ocean-rand rounded-xl text-sm text-ocean-tekst focus:outline-none focus:border-ocean-accent"
+                            <div className="space-y-4 text-sm">
+                                <VerkoopVelden
+                                    capaciteit={nieuwMaximum}
+                                    setCapaciteit={setNieuwMaximum}
+                                    verkoopStart={nieuweStart}
+                                    setVerkoopStart={setNieuweStart}
+                                    laatsteStart={laatsteStart}
+                                    minimum={Math.max(1, aanpassenTicket.gebruikers_count ?? 0)}
                                 />
-                                <p className="text-xs text-ocean-zacht">
-                                    Nu {toevoegenTicket.capaciteit} in totaal
-                                    {Number(formExtra) > 0 ? `, daarna ${toevoegenTicket.capaciteit + Number(formExtra)}` : ''}.
-                                </p>
+                                {fout && <p className="text-xs text-rose-300">{fout}</p>}
                             </div>
 
                             <div className="flex items-center justify-end gap-3 pt-4 border-t border-ocean-lijn">
                                 <button
-                                    onClick={() => setToevoegenTicket(null)}
+                                    onClick={() => setAanpassenTicket(null)}
                                     className="px-4 py-2 rounded-xl bg-ocean-lijn hover:bg-ocean-lijn text-ocean-tekst font-semibold text-xs"
                                 >
                                     Annuleren
                                 </button>
                                 <button
-                                    onClick={handleCapaciteitToevoegen}
-                                    disabled={!(Number.isInteger(Number(formExtra)) && Number(formExtra) >= 1)}
-                                    className="px-4 py-2 rounded-xl bg-ocean-accent hover:bg-ocean-accent/85 disabled:opacity-50 disabled:hover:bg-ocean-accent/85 text-ocean-bg font-semibold text-xs"
+                                    onClick={handleAanpassen}
+                                    disabled={startTeLaat(nieuweStart, laatsteStart)}
+                                    className="px-4 py-2 rounded-xl bg-ocean-accent hover:bg-ocean-accent/85 disabled:opacity-50 text-ocean-bg font-semibold text-xs"
                                 >
-                                    Toevoegen
+                                    Opslaan
                                 </button>
                             </div>
                         </div>

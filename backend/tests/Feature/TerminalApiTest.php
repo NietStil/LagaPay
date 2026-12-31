@@ -473,7 +473,7 @@ class TerminalApiTest extends TestCase
 
     private function evenement(array $attributen = []): Evenement
     {
-        return Evenement::factory()->create($attributen + ['open' => true, 'heeft_tickets' => false]);
+        return Evenement::factory()->create($attributen + ['open' => true, 'heeft_tickets' => false, 'start_datum' => now()->subDay()]);
     }
 
     /** A new evenement with the logged in gebruiker as its actieve terminal. */

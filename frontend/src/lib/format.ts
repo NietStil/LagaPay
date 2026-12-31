@@ -103,6 +103,11 @@ export function formatDagTijd(iso: string): string {
   return `${DAGEN_KORT[d.getDay()]} ${formatTijd(iso)}`;
 }
 
+/** "za 5 jun 20:00" */
+export function formatDatumTijd(iso: string): string {
+  return `${DAGEN_KORT[parseDatum(iso).getDay()]} ${formatDatum(iso)} ${formatTijd(iso)}`;
+}
+
 /** Day heading for timelines: "Zaterdag 18 juli". */
 export function formatDagKop(iso: string): string {
   const d = parseDatum(iso);

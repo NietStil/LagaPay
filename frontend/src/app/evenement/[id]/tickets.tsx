@@ -27,13 +27,23 @@ import {
 import { useApiData } from '@/hooks/use-api-data';
 import { deelnemen, foutmelding, getEvenementTickets, koopTickets } from '@/lib/api/lagapay';
 import type { Deelname, EvenementBasis, EvenementTickets, TicketType } from '@/lib/api/types';
-import { formatEuro, formatMunten } from '@/lib/format';
+import { formatDatumTijd, formatEuro, formatMunten, parseDatum } from '@/lib/format';
 import { meld } from '@/lib/melding';
 
 /** Per ticket type per order (the backend allows 1–10). */
 const MAX_PER_SOORT = 10;
 /** From this many left, the card says "Nog X over". */
 const BIJNA_UITVERKOCHT = 10;
+
+/** Whether it can be bought now: sales started and not uitverkocht. */
+const teKoop = (ticket: TicketType) => ticket.beschikbaar !== 0 && ticket.verkoop_start === null;
+
+/** When the first tickets go on sale, while none of them are yet; otherwise null. */
+function eersteVerkoop(tickets: TicketType[]): string | null {
+  const starts = tickets.map((t) => t.verkoop_start).filter((s) => s !== null);
+  if (starts.length === 0 || starts.length < tickets.length) return null;
+  return starts.reduce((a, b) => (parseDatum(b) < parseDatum(a) ? b : a));
+}
 
 /** Most I can pick of a type: MAX_PER_SOORT, or fewer when not that many are left. */
 const maxVoor = (ticket: TicketType) => Math.min(MAX_PER_SOORT, ticket.beschikbaar ?? MAX_PER_SOORT);
@@ -85,7 +95,9 @@ export default function TicketsKopenScreen() {
     );
   }
 
-  const { evenement, tickets, deelname } = data.data;
+  const { evenement, tickets, verkoop_afgelopen, deelname } = data.data;
+  const verkoopStart = eersteVerkoop(tickets);
+  const kanKopen = evenement.open && !verkoop_afgelopen && !verkoopStart;
 
   if (tickets.length === 0) {
     return (
@@ -97,10 +109,10 @@ export default function TicketsKopenScreen() {
     );
   }
 
-  // Default: one of the cheapest ticket that isn't uitverkocht (the list is prijs ascending) while I have none yet.
-  const eersteTeKoop = tickets.find((t) => t.beschikbaar !== 0);
+  // Default: one of the cheapest ticket that can be bought now (the list is prijs ascending) while I have none yet.
+  const eersteTeKoop = tickets.find(teKoop);
   const gekozen: Record<number, number> =
-    aantallen ?? (deelname.heeft_ticket || !evenement.open || !eersteTeKoop ? {} : { [eersteTeKoop.id]: 1 });
+    aantallen ?? (deelname.heeft_ticket || !kanKopen || !eersteTeKoop ? {} : { [eersteTeKoop.id]: 1 });
   const zetAantal = (ticketId: number, n: number) => {
     const ticket = tickets.find((t) => t.id === ticketId);
     const nieuw = Math.max(0, Math.min(ticket ? maxVoor(ticket) : MAX_PER_SOORT, n));
@@ -144,7 +156,7 @@ export default function TicketsKopenScreen() {
       onRefresh={refresh}
       refreshing={refreshing}
       footer={
-        evenement.open ? (
+        kanKopen ? (
           <View className="flex-row items-center justify-between gap-4">
             <View>
               <Text className="text-sm text-ocean-zacht">
@@ -167,7 +179,8 @@ export default function TicketsKopenScreen() {
     >
       {kop(evenement.naam)}
 
-      <DeelnameStatus evenement={evenement} deelname={deelname} />
+      {/* Not "Koop een ticket" when there's nothing to buy, nor "laat je ticket scannen" once the evenement has ended. */}
+      {kanKopen || (deelname.heeft_ticket && !verkoop_afgelopen) ? <DeelnameStatus evenement={evenement} deelname={deelname} /> : null}
 
       {inBezit > 0 ? (
         <ListRow
@@ -180,20 +193,36 @@ export default function TicketsKopenScreen() {
 
       {fout ? <ErrorBanner message={fout} /> : null}
 
-      {evenement.open ? null : (
-        <InfoNote>Dit evenement is gesloten. Je kunt geen tickets meer kopen.</InfoNote>
+      {/* Nothing for sale yet, or no more: one clear message instead of the ticket types. */}
+      {verkoop_afgelopen ? (
+        <EmptyState
+          icon="info"
+          title="Dit evenement is afgelopen"
+          text={`Het eindigde op ${formatDatumTijd(evenement.eind_datum)}. Je kunt geen tickets meer kopen.`}
+        />
+      ) : evenement.open && verkoopStart ? (
+        <EmptyState
+          icon="ticket"
+          title="De ticketverkoop is nog niet gestart"
+          text={`Tickets zijn te koop vanaf ${formatDatumTijd(verkoopStart)}.`}
+        />
+      ) : (
+        <>
+          {evenement.open ? null : (
+            <InfoNote>Dit evenement is gesloten. Je kunt geen tickets meer kopen.</InfoNote>
+          )}
+          <View className="gap-3">
+            {tickets.map((ticket) => (
+              <TicketKaart
+                key={ticket.id}
+                ticket={ticket}
+                aantal={gekozen[ticket.id] ?? 0}
+                onAantal={kanKopen && teKoop(ticket) ? (n) => zetAantal(ticket.id, n) : undefined}
+              />
+            ))}
+          </View>
+        </>
       )}
-
-      <View className="gap-3">
-        {tickets.map((ticket) => (
-          <TicketKaart
-            key={ticket.id}
-            ticket={ticket}
-            aantal={gekozen[ticket.id] ?? 0}
-            onAantal={evenement.open && ticket.beschikbaar !== 0 ? (n) => zetAantal(ticket.id, n) : undefined}
-          />
-        ))}
-      </View>
     </Screen>
   );
 }
@@ -262,7 +291,7 @@ interface TicketKaartProps {
   ticket: TicketType;
   /** How many I'm about to buy. */
   aantal: number;
-  /** Undefined when nothing can be bought (gesloten evenement). */
+  /** Undefined when it can't be bought (evenement gesloten or ended, uitverkocht or sales not started). */
   onAantal?: (aantal: number) => void;
 }
 
@@ -294,6 +323,8 @@ function TicketKaart({ ticket, aantal, onAantal }: TicketKaartProps) {
           ) : null}
           {ticket.beschikbaar === 0 ? (
             <Pill label="Uitverkocht" tone="neutral" />
+          ) : ticket.verkoop_start ? (
+            <Text className="text-sm font-semibold text-ocean-geel">Verkoop start {formatDatumTijd(ticket.verkoop_start)}</Text>
           ) : ticket.beschikbaar !== null && ticket.beschikbaar <= BIJNA_UITVERKOCHT ? (
             <Text className="text-sm font-semibold text-ocean-geel">Nog {ticket.beschikbaar} over</Text>
           ) : null}

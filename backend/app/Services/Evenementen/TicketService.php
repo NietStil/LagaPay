@@ -12,29 +12,35 @@ class TicketService {
         Evenement::findOrFail($evenementId);
 
         return Ticket::create([
-            'evenement_id' => $evenementId,
-            'naam'         => $data['naam'],
-            'prijs'        => $data['prijs'] ?? 0.00,
-            'munten'       => $data['munten'] ?? null,
-            'capaciteit'   => $data['capaciteit'] ?? null,
+            'evenement_id'  => $evenementId,
+            'naam'          => $data['naam'],
+            'prijs'         => $data['prijs'] ?? 0.00,
+            'munten'        => $data['munten'] ?? null,
+            'capaciteit'    => $data['capaciteit'] ?? null,
+            'verkoop_start' => $data['verkoop_start'] ?? null,
         ]);
     }
 
     /**
-     * Adds $extra tickets to the capaciteit of a limited ticket type of this evenement.
+     * Sets how many of a ticket type of this evenement can be sold in total (null = onbeperkt) and from when (null =
+     * straight away). Always possible, also while they're being sold, but never fewer than there are sold already.
      *
-     * @throws \DomainException the ticket type is onbeperkt
+     * @throws \DomainException the capaciteit is lower than what's sold
      */
-    public function voegCapaciteitToe($evenementId, $ticketId, int $extra): Ticket {
-        $ticket = Ticket::where('evenement_id', $evenementId)->findOrFail($ticketId);
+    public function wijzigVerkoop($evenementId, $ticketId, ?int $capaciteit, ?string $verkoopStart): Ticket {
+        return DB::transaction(function () use ($evenementId, $ticketId, $capaciteit, $verkoopStart) {
+            // Same lock as buying (BetaalService): nobody buys one between counting and saving.
+            $ticket = Ticket::where('evenement_id', $evenementId)->lockForUpdate()->findOrFail($ticketId);
+            $verkocht = $ticket->gebruikers()->count();
 
-        if ($ticket->capaciteit === null) {
-            throw new \DomainException('Dit ticket type heeft geen maximum, je hoeft geen tickets toe te voegen.');
-        }
+            if ($capaciteit !== null && $capaciteit < $verkocht) {
+                throw new \DomainException("Er zijn er al {$verkocht} verkocht. Het maximum kan niet lager zijn.");
+            }
 
-        $ticket->increment('capaciteit', $extra);
+            $ticket->update(['capaciteit' => $capaciteit, 'verkoop_start' => $verkoopStart]);
 
-        return $ticket;
+            return $ticket;
+        });
     }
 
     public function koopTicket($ticketId, $gebruikerId) {
@@ -47,8 +53,9 @@ class TicketService {
         });
     }
 
-    public function removeTicket($ticketId) {
-        $ticket = Ticket::findOrFail($ticketId);
+    /** Only a ticket type of this evenement: the organisator is checked for the evenement, not for the ticket. */
+    public function removeTicket($evenementId, $ticketId) {
+        $ticket = Ticket::where('evenement_id', $evenementId)->findOrFail($ticketId);
         return $ticket->delete();
     }
 }

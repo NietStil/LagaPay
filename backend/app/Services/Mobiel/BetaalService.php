@@ -23,7 +23,7 @@ class BetaalService {
      * A ticket type with a capaciteit sells at most that many (counted under a lock, so two buyers can't both get
      * the last ones).
      *
-     * @throws \DomainException test betalingen off, evenement gesloten or without tickets
+     * @throws \DomainException test betalingen off, evenement gesloten, ended or without tickets, ticket sales not started yet
      * @throws TicketsUitverkocht more tickets asked than are left of a type
      * @throws ModelNotFoundException a ticket that isn't of this evenement
      */
@@ -35,6 +35,9 @@ class BetaalService {
         }
         if (! $evenement->heeft_tickets) {
             throw new \DomainException('Dit evenement heeft geen tickets.');
+        }
+        if ($evenement->ticketverkoopAfgelopen()) {
+            throw new \DomainException('De ticketverkoop is afgelopen.');
         }
 
         $tickets = Ticket::where('evenement_id', $evenement->id)->whereIn('id', array_keys($bestelling))->get()->keyBy('id');
@@ -48,6 +51,10 @@ class BetaalService {
             $vergrendeld = Ticket::whereIn('id', array_keys($bestelling))->orderBy('id')->lockForUpdate()->get();
 
             foreach ($vergrendeld as $ticket) {
+                if (! $ticket->verkoopGestart()) {
+                    throw new \DomainException("De verkoop van {$ticket->naam} start op {$ticket->verkoop_start->format('d-m-Y \\o\\m H:i')}.");
+                }
+
                 $over = $ticket->beschikbaar();
 
                 if ($over !== null && $bestelling[$ticket->id]['aantal'] > $over) {

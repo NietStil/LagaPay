@@ -30,7 +30,7 @@ export interface Deelname {
   heeft_ticket: boolean;
   /** One of my tickets was scanned at the entrance. */
   ticket_gescand: boolean;
-  /** start_datum <= now */
+  /** start_datum <= now. Without tickets you can only join from then on. */
   gestart: boolean;
   /** Not a deelnemer yet, and allowed to join right now. */
   kan_deelnemen: boolean;
@@ -45,7 +45,7 @@ export interface EvenementBekeken {
 /** 403 body when joining is refused. */
 export interface DeelnameWeigering {
   message: string;
-  reden: 'gesloten' | 'geblokkeerd' | 'ticket_nodig' | 'niet_gescand';
+  reden: 'gesloten' | 'geblokkeerd' | 'niet_gestart' | 'ticket_nodig' | 'niet_gescand';
   evenement_id: number;
 }
 
@@ -185,6 +185,8 @@ export interface TicketType {
   aantal_gekocht: number;
   /** How many are still for sale (0 = uitverkocht); null = onbeperkt. */
   beschikbaar: number | null;
+  /** When the ticket sales start, only while they haven't yet; null = can be bought now. */
+  verkoop_start: string | null;
 }
 
 /** One line of a ticket order: this many of this ticket type. */
@@ -285,6 +287,8 @@ export interface MuntenLinkResultaat {
 export interface EvenementTickets {
   evenement: EvenementBasis;
   tickets: TicketType[];
+  /** The evenement has ended: nothing can be bought any more. */
+  verkoop_afgelopen: boolean;
   deelname: Deelname;
 }
 

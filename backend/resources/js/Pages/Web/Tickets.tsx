@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
-import WebLayout, { EvenementBasis, EvenementKop, Melding, euro } from '../../Components/Web/WebLayout';
+import WebLayout, { EvenementBasis, EvenementKop, Melding, datum, euro } from '../../Components/Web/WebLayout';
 
 /** A ticket type for sale (TicketOverzichtService::evenementTickets), the same data the app's tickets screen gets. */
 interface TicketTeKoop {
@@ -11,6 +11,8 @@ interface TicketTeKoop {
     aantal_gekocht: number;
     /** Still for sale (0 = uitverkocht), null = onbeperkt. */
     beschikbaar: number | null;
+    /** When the ticket sales start, only while they haven't yet; null = can be bought now. */
+    verkoop_start: string | null;
 }
 
 interface Deelname {
@@ -26,11 +28,23 @@ interface TicketsProps {
     deelname?: Deelname;
     /** null: the evenement has no tickets. */
     tickets?: TicketTeKoop[] | null;
+    /** The evenement has ended: nothing can be bought any more. */
+    verkoopAfgelopen?: boolean;
     kopenUrl?: string;
 }
 
 // Same limits as the app (and TicketsKopenRequest): at most 10 of a type per order.
 const MAX_PER_SOORT = 10;
+
+/** Whether it can be bought now: sales started and not uitverkocht. */
+const teKoop = (t: TicketTeKoop) => t.beschikbaar !== 0 && t.verkoop_start === null;
+
+/** When the first tickets go on sale, while none of them are yet; otherwise null. */
+const eersteVerkoop = (tickets: TicketTeKoop[]): string | null => {
+    const starts = tickets.map((t) => t.verkoop_start).filter((s) => s !== null);
+    if (starts.length === 0 || starts.length < tickets.length) return null;
+    return starts.reduce((a, b) => (new Date(b) < new Date(a) ? b : a));
+};
 
 const maxVoor = (t: TicketTeKoop) => Math.min(MAX_PER_SOORT, t.beschikbaar ?? MAX_PER_SOORT);
 
@@ -55,15 +69,16 @@ export default function Tickets(props: TicketsProps) {
     return <TicketsKopen {...props} appLink={appLink} />;
 }
 
-function TicketsKopen({ evenement, deelname, tickets, kopenUrl, appLink }: TicketsProps) {
+function TicketsKopen({ evenement, deelname, tickets, verkoopAfgelopen, kopenUrl, appLink }: TicketsProps) {
     const { errors } = usePage().props as { errors: Record<string, string> };
     const fout = Object.values(errors ?? {})[0];
     const [bezig, setBezig] = useState(false);
     const [aantallen, setAantallen] = useState<Record<number, number> | null>(null);
 
     const lijst = tickets ?? [];
-    // Like the app: one of the cheapest ticket that isn't uitverkocht, while I have none yet.
-    const eersteTeKoop = lijst.find((t) => t.beschikbaar !== 0);
+    const verkoopStart = eersteVerkoop(lijst);
+    // Like the app: one of the cheapest ticket that can be bought now, while I have none yet.
+    const eersteTeKoop = lijst.find(teKoop);
     const gekozen: Record<number, number> =
         aantallen ?? (deelname?.heeft_ticket || !evenement.open || !eersteTeKoop ? {} : { [eersteTeKoop.id]: 1 });
 
@@ -105,10 +120,14 @@ function TicketsKopen({ evenement, deelname, tickets, kopenUrl, appLink }: Ticke
 
                 {fout ? <Melding soort="fout">{fout}</Melding> : null}
 
-                {!evenement.open ? (
+                {verkoopAfgelopen ? (
+                    <GeenVerkoop titel="Dit evenement is afgelopen" tekst={`Het eindigde op ${datum(evenement.eind_datum)}. Je kunt geen tickets meer kopen.`} />
+                ) : !evenement.open ? (
                     <Melding>Dit evenement is gesloten. Je kunt geen tickets meer kopen.</Melding>
                 ) : tickets === null ? (
                     <Melding>Dit evenement heeft geen tickets.</Melding>
+                ) : verkoopStart ? (
+                    <GeenVerkoop titel="De ticketverkoop is nog niet gestart" tekst={`Tickets zijn te koop vanaf ${datum(verkoopStart)}.`} />
                 ) : (
                     <section className="space-y-3">
                         <h2 className="text-lg font-bold text-ocean-tekst">Tickets kopen</h2>
@@ -117,7 +136,7 @@ function TicketsKopen({ evenement, deelname, tickets, kopenUrl, appLink }: Ticke
                                 key={ticket.id}
                                 ticket={ticket}
                                 aantal={gekozen[ticket.id] ?? 0}
-                                onAantal={ticket.beschikbaar !== 0 ? (n) => zetAantal(ticket, n) : undefined}
+                                onAantal={teKoop(ticket) ? (n) => zetAantal(ticket, n) : undefined}
                             />
                         ))}
 
@@ -142,7 +161,7 @@ function TicketsKopen({ evenement, deelname, tickets, kopenUrl, appLink }: Ticke
                     </section>
                 )}
 
-                {deelname && !deelname.is_deelnemer && !deelname.heeft_ticket && evenement.open && tickets !== null && (
+                {deelname && !deelname.is_deelnemer && !deelname.heeft_ticket && evenement.open && tickets !== null && !verkoopAfgelopen && !verkoopStart && (
                     <Melding>Koop een ticket om mee te doen. Bij de ingang wordt je ticket gescand, daarna doe je mee.</Melding>
                 )}
 
@@ -154,6 +173,22 @@ function TicketsKopen({ evenement, deelname, tickets, kopenUrl, appLink }: Ticke
                 </p>
             </div>
         </WebLayout>
+    );
+}
+
+/** Instead of the ticket types and Afrekenen: the sales haven't started yet, or the evenement has ended. */
+function GeenVerkoop({ titel, tekst }: { titel: string; tekst: string }) {
+    return (
+        <section className="rounded-2xl border border-ocean-lijn bg-ocean-vlak px-6 py-12 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-ocean-lijn bg-ocean-bg text-ocean-accent">
+                <svg className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 7v5l3 2" />
+                </svg>
+            </div>
+            <h2 className="mt-5 text-xl font-bold text-ocean-tekst">{titel}</h2>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-ocean-zacht">{tekst}</p>
+        </section>
     );
 }
 
@@ -177,6 +212,8 @@ function TicketKaart({
                     </p>
                     {ticket.beschikbaar === 0 ? (
                         <p className="mt-1 text-xs font-semibold text-rose-300">Uitverkocht</p>
+                    ) : ticket.verkoop_start ? (
+                        <p className="mt-1 text-xs font-semibold text-ocean-geel">Verkoop start {datum(ticket.verkoop_start)}</p>
                     ) : ticket.beschikbaar !== null && ticket.beschikbaar <= 20 ? (
                         <p className="mt-1 text-xs font-semibold text-ocean-geel">Nog {ticket.beschikbaar} beschikbaar</p>
                     ) : null}
